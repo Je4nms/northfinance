@@ -1,5 +1,5 @@
 // Menu no estilo "perfil": foto, nome e as opções em blocos
-import { Bell, ChevronRight, Compass, Info, LogOut, MessageSquare, UserPlus } from "lucide-react";
+import { Bell, ChevronRight, Compass, Download, Info, LogOut, MessageSquare, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -67,6 +67,16 @@ async function Menu({ searchParams }: { searchParams: PageProps<"/menu">["search
           <NotificationsPanel publicKey={process.env.VAPID_PUBLIC_KEY!} />
         </section>
       )}
+
+      <section className={card}>
+        <h2 className="flex items-center gap-2 font-bold"><Download size={18} className="text-primary" /> Seus dados</h2>
+        <p className="text-sm text-muted">
+          Os seus dados são seus. Baixe uma planilha com todos os lançamentos e o que você guardou nas metas. Abre no Excel e no Google Planilhas.
+        </p>
+        <a href="/api/exportar" download className="flex w-full items-center justify-center gap-2 rounded-2xl border border-line py-3 font-semibold">
+          <Download size={18} /> Baixar meus dados
+        </a>
+      </section>
 
       <section id="sugestao" className={card}>
         <h2 className="flex items-center gap-2 font-bold"><MessageSquare size={18} className="text-primary" /> Enviar sugestão</h2>

@@ -10,7 +10,7 @@ export default function Page() {
     <main className="mx-auto max-w-2xl space-y-4 px-5 py-8 leading-relaxed">
       <Link href="/"><Brand /></Link>
       <h1 className="text-3xl font-extrabold">Política de Privacidade</h1>
-      <p><i>Última atualização: 12 de novembro de 2026</i></p>
+      <p><i>Última atualização: 29 de novembro de 2026</i></p>
       <p>O NorthFinance é um projeto pessoal, sem fins lucrativos, feito para eu, minha família e meus amigos organizarmos nossas finanças. Esta página explica, de forma simples, quais dados o app guarda e o que faz com eles.</p>
       <h2 className="pt-2 text-lg font-bold">Quais dados o app guarda</h2>
       <ul className="list-disc space-y-1 pl-5">
@@ -40,7 +40,7 @@ export default function Page() {
       <li><b>Login:</b> feito pelo Google.</li>
       </ul>
       <h2 className="pt-2 text-lg font-bold">Seus direitos</h2>
-      <p>Pela Lei Geral de Proteção de Dados (LGPD), você pode pedir a qualquer momento para <b>ver</b>, <b>corrigir</b> ou <b>apagar</b> os seus dados. É só falar com quem te convidou para o NorthFinance, ou abrir um pedido em <a href="https://github.com/Je4nms/northfinance/issues" className="text-primary underline">github.com/Je4nms/northfinance</a>. Os lançamentos também podem ser apagados por você mesmo, no <b>Extrato</b>.</p>
+      <p>Pela Lei Geral de Proteção de Dados (LGPD), você pode pedir a qualquer momento para <b>ver</b>, <b>corrigir</b> ou <b>apagar</b> os seus dados. É só falar com quem te convidou para o NorthFinance, ou abrir um pedido em <a href="https://github.com/Je4nms/northfinance/issues" className="text-primary underline">github.com/Je4nms/northfinance</a>. Os lançamentos também podem ser apagados por você mesmo, no <b>Extrato</b>. E você pode <b>baixar uma cópia</b> de todos os seus lançamentos a qualquer momento, em <b>Menu → Seus dados</b>.</p>
     </main>
   );
 }
