@@ -294,3 +294,15 @@ html[data-bf] .nf-aurora::before {
     transition: none;
   }
 }
+
+/* Microfone ouvindo: uma onda que cresce e some em volta do botão */
+.nf-listen {
+  animation: nf-listen 1.4s ease-out infinite;
+}
+@keyframes nf-listen {
+  from { opacity: 0.55; transform: scale(1); }
+  to { opacity: 0; transform: scale(1.6); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nf-listen { animation: none; opacity: 0.25; }
+}

@@ -25,8 +25,8 @@ const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  // O app não usa câmera, microfone nem localização: fica tudo bloqueado
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+  // Câmera e localização bloqueadas; o microfone só para o próprio app (o "Falar ou escrever" do Anotar)
+  { key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=()" },
   // Sempre HTTPS (conexão criptografada) por 2 anos
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
 ];
