@@ -100,7 +100,7 @@ export function TransactionForm({ today, editId, initial: given, startKind, bill
     <>
       {quick && !editId && !isBill && <QuickEntry consented={quick.consented} onFill={applyFill} active={filled !== null} />}
 
-      <form key={formKey} id="transaction-form" action={action} className={`space-y-5 ${quick && !editId && !isBill ? "mt-5" : ""}`}>
+      <form key={formKey} id="transaction-form" action={action} className={`space-y-5 ${quick && !editId && !isBill ? "mt-4" : ""}`}>
         <input type="hidden" name="kind" value={kind} />
         <div>
           {/* Seletor com um "botão" que desliza até a opção escolhida; a cor fica só no ícone dela */}
