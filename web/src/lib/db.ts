@@ -561,6 +561,26 @@ export async function recordAiQuestion(email: string): Promise<void> {
   await sql`INSERT INTO ai_usage (owner) VALUES (${email})`;
 }
 
+// --- Lançar com uma frase (limite separado do assistente) ---
+
+export async function phrasesReady(): Promise<boolean> {
+  const [{ ok }] = await sql`SELECT to_regclass('ai_phrases') IS NOT NULL AS ok`;
+  return ok;
+}
+
+/** Frases lidas hoje (dia de São Paulo). */
+export async function phrasesToday(email: string): Promise<number> {
+  const rows = await sql`
+    SELECT COUNT(*)::int AS n FROM ai_phrases
+    WHERE owner = ${email} AND (used_at AT TIME ZONE 'America/Sao_Paulo')::date = (now() AT TIME ZONE 'America/Sao_Paulo')::date
+  `;
+  return rows[0].n;
+}
+
+export async function recordPhrase(email: string): Promise<void> {
+  await sql`INSERT INTO ai_phrases (owner) VALUES (${email})`;
+}
+
 /** Busca para a IA: lançamentos de um período, por texto da descrição, categoria e tipo. No máximo `limit`. */
 export async function searchTransactions(
   owner: string,

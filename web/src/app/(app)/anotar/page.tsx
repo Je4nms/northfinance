@@ -25,10 +25,12 @@ async function Form({ searchParams }: { searchParams: PageProps<"/anotar">["sear
   const member = await currentMember();
   const params = await searchParams;
   const today = todayInSaoPaulo();
-  const [bills, recurring, mostUsed] = await Promise.all([
+  const [bills, recurring, mostUsed, phrasesOn] = await Promise.all([
     db.listBills(member.email),
     db.listRecurring(member.email),
     db.topExpenseCategories(member.email, shiftMonth(today, -3)),
+    // "Escreva do seu jeito" só aparece com a chave da IA e a tabela do limite criadas
+    process.env.ANTHROPIC_API_KEY ? db.phrasesReady() : false,
   ]);
   return (
     <TransactionForm
@@ -39,6 +41,7 @@ async function Form({ searchParams }: { searchParams: PageProps<"/anotar">["sear
         id: r.id, kind: r.kind, name: r.description || categoryName(r.category), amountCents: r.amountCents, category: r.category, dayOfMonth: r.dayOfMonth,
       }))}
       favorites={favoriteExpenseCategories(mostUsed)}
+      quick={phrasesOn ? { consented: await db.hasAiConsent(member.email) } : undefined}
       pushKey={pushConfigured() && (await db.notificationsReady()) ? process.env.VAPID_PUBLIC_KEY : undefined}
     />
   );

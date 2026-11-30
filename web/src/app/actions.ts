@@ -10,7 +10,8 @@ import { signIn, signOut } from "@/auth";
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from "@/lib/categories";
 import * as db from "@/lib/db";
 import { isGoalIcon } from "@/lib/goals";
-import { dayMonth, dueDateIn, firstDueDate, isoDate, parseBRL, shiftMonth, todayInSaoPaulo, toBRL } from "@/lib/money";
+import { centsToInput, dayMonth, dueDateIn, firstDueDate, isoDate, parseBRL, shiftMonth, todayInSaoPaulo, toBRL } from "@/lib/money";
+import { MAX_PHRASE, PHRASE_DAILY_LIMIT, readPhrase } from "@/lib/quick-entry";
 import { currentMember, currentUser } from "@/lib/session";
 
 export async function enter() {
@@ -243,6 +244,32 @@ export async function deleteGoalEntry(id: number) {
 export async function acceptAiConsent() {
   const member = await currentMember();
   await db.giveAiConsent(member.email);
+}
+
+// --- Lançar com uma frase ---
+
+export type PhraseFill = { kind: "expense" | "income"; amount: string; category: string; description: string; date: string; more: boolean };
+
+/** A IA lê a frase e devolve os campos para preencher o Anotar. Não salva nada. */
+export async function fillFromPhrase(text: string): Promise<{ fill?: PhraseFill; error?: string }> {
+  const member = await currentMember();
+  const phrase = String(text ?? "").replace(/\s+/g, " ").trim().slice(0, MAX_PHRASE);
+  if (phrase.length < 2) return { error: "Escreva o que você gastou ou ganhou." };
+  if (!process.env.ANTHROPIC_API_KEY || !(await db.phrasesReady())) return { error: "Essa função ainda não foi ativada." };
+  if (!(await db.hasAiConsent(member.email))) return { error: "Aceite o aviso de privacidade para usar a IA." };
+  if ((await db.phrasesToday(member.email)) >= PHRASE_DAILY_LIMIT) {
+    return { error: `Você já usou as ${PHRASE_DAILY_LIMIT} frases de hoje. Amanhã tem mais!` };
+  }
+  await db.recordPhrase(member.email);
+  try {
+    const result = await readPhrase(phrase, todayInSaoPaulo());
+    if ("error" in result) return { error: result.error };
+    const { kind, amountCents, category, description, date, more } = result.ok;
+    return { fill: { kind, amount: centsToInput(amountCents), category, description, date, more } };
+  } catch (err) {
+    console.error("frase:", err);
+    return { error: "A IA não conseguiu ler agora. Tente de novo ou preencha abaixo." };
+  }
 }
 
 // --- Notificações ---
