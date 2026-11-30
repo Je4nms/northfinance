@@ -3,10 +3,11 @@
 import { ArrowDown, ArrowUp, CalendarClock, CalendarDays, Check, ChevronDown, ChevronUp, Info, Repeat, Trash2, type LucideIcon } from "lucide-react";
 import { useActionState, useEffect, useRef, useState } from "react";
 
-import { addBill, addTransaction, deleteBill, deleteRecurring, updateTransaction, type FormState } from "@/app/actions";
+import { addBill, addTransaction, deleteBill, deleteRecurring, updateTransaction, type FormState, type PhraseFill } from "@/app/actions";
 import { CategoryGlyph, CategoryIcon } from "@/components/category-icon";
 import { MoneyInput } from "@/components/money-input";
 import { PushHint } from "@/components/notifications";
+import { QuickEntry } from "@/components/quick-entry";
 import { categoryName, EXPENSE_CATEGORIES, INCOME_CATEGORIES } from "@/lib/categories";
 import { haptic } from "@/lib/haptic";
 import { toBRL } from "@/lib/money";
@@ -28,11 +29,16 @@ const KINDS: { value: Kind; label: string; icon: LucideIcon; color: string; hint
  * Formulário do Anotar (Gasto, Ganho ou A pagar) e do Editar (só Gasto ou Ganho).
  * "A pagar" guarda uma conta que vence todo mês: o app avisa antes, e você confirma quando pagar.
  */
-export function TransactionForm({ today, editId, initial, startKind, bills = [], recurring = [], favorites, pushKey }: {
+export function TransactionForm({ today, editId, initial: given, startKind, bills = [], recurring = [], favorites, pushKey, quick }: {
   today: string; editId?: number; initial?: Initial; startKind?: Kind; bills?: BillItem[]; recurring?: RecurringItem[];
+  quick?: { consented: boolean }; // "Escreva do seu jeito" (só no Anotar, quando a IA está ativada)
   pushKey?: string; // chave pública das notificações: mostra o convite "Ativar avisos" perto das contas
   favorites?: string[]; // as 5 categorias de gasto que aparecem primeiro
 }) {
+  // O que a IA preencheu a partir da frase. Trocar a "key" do formulário faz os campos voltarem com esses valores.
+  const [filled, setFilled] = useState<Initial | null>(null);
+  const [formKey, setFormKey] = useState(0);
+  const initial = filled ?? given;
   const [allCategories, setAllCategories] = useState(false);
   // Ao recolher a lista, a categoria já escolhida continua aparecendo (e marcada)
   const [kept, setKept] = useState<string | null>(null);
@@ -51,6 +57,7 @@ export function TransactionForm({ today, editId, initial, startKind, bills = [],
     const result = await save(prev, form);
     if (result.ok) {
       (document.getElementById("transaction-form") as HTMLFormElement)?.reset();
+      if (filled) { setFilled(null); setFormKey((k) => k + 1); }
       setDateMode("today");
       setKept(null);
       setAllCategories(false);
@@ -80,9 +87,20 @@ export function TransactionForm({ today, editId, initial, startKind, bills = [],
   const index = kinds.findIndex((k) => k.value === kind);
   const choose = (k: Kind) => { setKind(k); setAllCategories(false); setKept(null); };
 
+  function applyFill(f: PhraseFill) {
+    setFilled({ kind: f.kind, amount: f.amount, category: f.category, description: f.description, date: f.date });
+    setKind(f.kind);
+    setAllCategories(false);
+    setKept(f.category); // a categoria escolhida aparece mesmo se não for uma das 5 principais
+    setDateMode(f.date === today ? "today" : f.date === yesterday ? "yesterday" : "other");
+    setFormKey((k) => k + 1);
+  }
+
   return (
     <>
-      <form id="transaction-form" action={action} className="space-y-5">
+      {quick && !editId && !isBill && <QuickEntry consented={quick.consented} onFill={applyFill} active={filled !== null} />}
+
+      <form key={formKey} id="transaction-form" action={action} className={`space-y-5 ${quick && !editId && !isBill ? "mt-5" : ""}`}>
         <input type="hidden" name="kind" value={kind} />
         <div>
           {/* Seletor com um "botão" que desliza até a opção escolhida; a cor fica só no ícone dela */}
