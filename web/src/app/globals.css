@@ -44,6 +44,8 @@
 
 /* Texto base um pouco maior (17px). Tudo no app usa "rem", então cresce junto. */
 html {
+  /* Sem o zoom de tocar duas vezes (no iPhone ele "desenquadra" a tela sem querer). O zoom de pinça continua. */
+  touch-action: manipulation;
   font-size: 106.25%;
   background: var(--bg);
   color: var(--fg);
