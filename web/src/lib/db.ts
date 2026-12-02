@@ -31,8 +31,100 @@ function toTransaction(r: postgres.Row): Transaction {
 // --- Convidados ---
 
 export async function isMember(email: string): Promise<boolean> {
-  const rows = await sql`SELECT 1 FROM members WHERE email = ${email}`;
-  return rows.length > 0;
+  return (await memberStatus(email)) === "active";
+}
+
+/**
+ * "none": ainda não entrou com convite. "active": usa o app normalmente.
+ * "deleting": pediu para apagar a conta e está nos 3 dias em que pode recuperar.
+ */
+export async function memberStatus(email: string): Promise<"none" | "active" | "deleting"> {
+  const rows = (await deletionReady())
+    ? await sql`SELECT delete_requested_at IS NOT NULL AS deleting FROM members WHERE email = ${email}`
+    : await sql`SELECT false AS deleting FROM members WHERE email = ${email}`;
+  if (!rows.length) return "none";
+  return rows[0].deleting ? "deleting" : "active";
+}
+
+// --- Apagar minha conta (3 dias para recuperar) ---
+// A coluna delete_requested_at é criada por web/sql/apagar-conta.sql.
+
+export const DELETE_GRACE_DAYS = 3;
+let deletionColumn = false; // depois de achar a coluna uma vez, não precisa olhar de novo
+
+export async function deletionReady(): Promise<boolean> {
+  if (deletionColumn) return true;
+  const [{ ok }] = await sql`
+    SELECT EXISTS (
+      SELECT 1 FROM information_schema.columns WHERE table_name = 'members' AND column_name = 'delete_requested_at'
+    ) AS ok
+  `;
+  deletionColumn = ok;
+  return ok;
+}
+
+/** Marca a conta para ser apagada. Os dados ficam escondidos e as notificações param. */
+export async function requestDeletion(email: string): Promise<void> {
+  await sql`UPDATE members SET delete_requested_at = now() WHERE email = ${email} AND delete_requested_at IS NULL`;
+}
+
+/** Desiste de apagar: tudo volta como estava. */
+export async function cancelDeletion(email: string): Promise<void> {
+  await sql`UPDATE members SET delete_requested_at = NULL WHERE email = ${email}`;
+}
+
+/** Quantos dias faltam para apagar de vez (1 a 3), ou null se a conta não está para ser apagada. */
+export async function deletionDaysLeft(email: string): Promise<number | null> {
+  const rows = await sql`
+    SELECT CEIL(EXTRACT(EPOCH FROM (delete_requested_at + make_interval(days => ${DELETE_GRACE_DAYS}) - now())) / 86400)::int AS days
+    FROM members WHERE email = ${email} AND delete_requested_at IS NOT NULL
+  `;
+  return rows.length ? Math.max(1, rows[0].days) : null;
+}
+
+/**
+ * Apaga de vez tudo o que é da pessoa, em todas as tabelas, numa transação só:
+ * se der erro no meio, nada é apagado (não fica nada pela metade).
+ */
+export async function deleteAccountNow(email: string): Promise<void> {
+  // Tabela e a coluna com o dono. A ordem importa: o que guarda nas metas sai antes das metas, e o cadastro por último.
+  const tables: [string, string][] = [
+    ["goal_entries", "owner"], ["goals", "owner"], ["transactions", "owner"], ["recurring_transactions", "owner"],
+    ["bills", "owner"], ["push_subscriptions", "owner"], ["notification_settings", "owner"], ["ai_usage", "owner"],
+    ["ai_phrases", "owner"], ["feedback", "email"], ["invite_attempts", "email"], ["members", "email"],
+  ];
+  // Só as tabelas que existem neste banco (algumas são criadas por SQLs opcionais)
+  const existing = new Set(
+    (await sql`SELECT tablename FROM pg_tables WHERE schemaname = current_schema() AND tablename IN ${sql(tables.map(([t]) => t))}`)
+      .map((r) => r.tablename as string),
+  );
+  await sql.begin(async (tx) => {
+    for (const [table, column] of tables) {
+      if (existing.has(table)) await tx`DELETE FROM ${tx(table)} WHERE ${tx(column)} = ${email}`;
+    }
+  });
+}
+
+/** Tarefa diária: apaga de vez as contas que passaram dos 3 dias. Devolve quantas foram apagadas. */
+export async function purgeExpiredDeletions(): Promise<number> {
+  if (!(await deletionReady())) return 0;
+  const rows = await sql`
+    SELECT email FROM members
+    WHERE delete_requested_at IS NOT NULL AND delete_requested_at < now() - make_interval(days => ${DELETE_GRACE_DAYS})
+  `;
+  for (const r of rows) await deleteAccountNow(r.email);
+  return rows.length;
+}
+
+/** "Lembrar a categoria": a categoria usada da última vez com essa mesma descrição (sem diferenciar maiúsculas). */
+export async function lastCategoryFor(owner: string, kind: Kind, description: string): Promise<string | null> {
+  const rows = await sql`
+    SELECT category FROM transactions
+    WHERE owner = ${owner} AND kind = ${kind} AND lower(trim(description)) = lower(${description})
+    ORDER BY occurred_on DESC, id DESC
+    LIMIT 1
+  `;
+  return rows[0]?.category ?? null;
 }
 
 export async function addMember(email: string, name: string | null): Promise<void> {

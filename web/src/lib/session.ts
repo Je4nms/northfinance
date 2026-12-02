@@ -1,10 +1,10 @@
 // Quem está usando o app. Toda tela de dentro do app começa chamando currentMember():
-// sem login vai para /entrar; sem convite vai para /convite.
+// sem login vai para /entrar; sem convite vai para /convite; com a conta para ser apagada, vai para /conta-apagada.
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 
 import { auth } from "@/auth";
-import { isMember } from "@/lib/db";
+import { memberStatus } from "@/lib/db";
 
 export type Member = { email: string; name: string; firstName: string; image: string | null };
 
@@ -21,6 +21,9 @@ export async function currentUser(): Promise<Member | null> {
 export async function currentMember(): Promise<Member> {
   const user = await currentUser();
   if (!user) redirect("/entrar");
-  if (!(await isMember(user.email))) redirect("/convite");
+  const status = await memberStatus(user.email);
+  if (status === "none") redirect("/convite");
+  // Pediu para apagar a conta: os dados ficam escondidos e só dá para recuperar ou apagar de vez
+  if (status === "deleting") redirect("/conta-apagada");
   return user;
 }

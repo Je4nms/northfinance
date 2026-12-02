@@ -9,7 +9,7 @@ import { BlackFridayBadge } from "@/components/loading-logo";
 import { ANIMATED_LOGO } from "@/components/logo-markup";
 import { currentUser } from "@/lib/session";
 
-export default function Page() {
+export default function Page({ searchParams }: PageProps<"/entrar">) {
   return (
     <main className="nf-aurora relative isolate flex min-h-dvh flex-col items-center justify-center gap-6 overflow-hidden px-6 text-center">
       {/* Acessibilidade discreta no canto, sem atrapalhar a tela de entrada */}
@@ -24,6 +24,7 @@ export default function Page() {
       </div>
       <Suspense>
         <AlreadyIn />
+        <AccountNotice searchParams={searchParams} />
       </Suspense>
       <form action={enter} className="w-full max-w-sm">
         <button className="flex w-full items-center justify-center gap-3 rounded-2xl bg-white py-4 font-bold text-[#1f1f1f] shadow-lg">
@@ -40,4 +41,19 @@ export default function Page() {
 async function AlreadyIn() {
   if (await currentUser()) redirect("/");
   return null;
+}
+
+// Depois de apagar a conta: o aviso de que dá para recuperar (3 dias) ou de que já foi apagada
+async function AccountNotice({ searchParams }: { searchParams: PageProps<"/entrar">["searchParams"] }) {
+  const { conta } = await searchParams;
+  if (conta !== "apagando" && conta !== "apagada") return null;
+  return (
+    <p role="status" className="w-full max-w-sm rounded-2xl bg-card/80 px-4 py-3 text-sm">
+      {conta === "apagando" ? (
+        <>Sua conta será apagada em <b>3 dias</b>. Mudou de ideia? É só entrar de novo e tocar em <b>Recuperar</b>.</>
+      ) : (
+        <>Sua conta foi apagada. Obrigado por usar o NorthFinance!</>
+      )}
+    </p>
+  );
 }

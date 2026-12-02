@@ -3,7 +3,7 @@
 import { ArrowDown, ArrowUp, CalendarClock, CalendarDays, Check, ChevronDown, ChevronUp, Info, Repeat, Trash2, type LucideIcon } from "lucide-react";
 import { useActionState, useEffect, useRef, useState } from "react";
 
-import { addBill, addTransaction, deleteBill, deleteRecurring, updateTransaction, type FormState, type PhraseFill } from "@/app/actions";
+import { addBill, addTransaction, deleteBill, deleteRecurring, rememberCategory, updateTransaction, type FormState, type PhraseFill } from "@/app/actions";
 import { CategoryGlyph, CategoryIcon } from "@/components/category-icon";
 import { MoneyInput } from "@/components/money-input";
 import { PushHint } from "@/components/notifications";
@@ -51,6 +51,7 @@ export function TransactionForm({ today, editId, initial: given, startKind, bill
   );
   const dateInput = useRef<HTMLInputElement>(null);
   const [celebrate, setCelebrate] = useState(false);
+  const [remembered, setRemembered] = useState(false); // "Usei a mesma categoria da última vez"
   const isBill = kind === "bill";
   const save = editId ? updateTransaction.bind(null, editId) : isBill ? addBill : addTransaction;
   const [state, action, pending] = useActionState<FormState, FormData>(async (prev, form) => {
@@ -58,6 +59,7 @@ export function TransactionForm({ today, editId, initial: given, startKind, bill
     if (result.ok) {
       (document.getElementById("transaction-form") as HTMLFormElement)?.reset();
       if (filled) { setFilled(null); setFormKey((k) => k + 1); }
+      setRemembered(false);
       setDateMode("today");
       setKept(null);
       setAllCategories(false);
@@ -85,7 +87,27 @@ export function TransactionForm({ today, editId, initial: given, startKind, bill
   const kinds = editId ? KINDS.filter((k) => k.value !== "bill") : KINDS;
   const current = KINDS.find((k) => k.value === kind)!;
   const index = kinds.findIndex((k) => k.value === kind);
-  const choose = (k: Kind) => { setKind(k); setAllCategories(false); setKept(null); };
+  const choose = (k: Kind) => { setKind(k); setAllCategories(false); setKept(null); setRemembered(false); };
+
+  /**
+   * "Lembrar a categoria": ao sair da descrição, se nenhuma categoria foi escolhida,
+   * marca a que a pessoa usou da última vez com essa mesma descrição (ex.: "Uber" → Transporte).
+   */
+  async function remember(input: HTMLInputElement) {
+    const form = input.form;
+    const picked = () => form?.querySelector("input[name=category]:checked");
+    if (editId || isBill || !form || picked() || input.value.trim().length < 2) return;
+    const category = await rememberCategory(kind, input.value).catch(() => null);
+    if (!category || picked()) return; // a pessoa pode ter escolhido enquanto o app procurava
+    setKept(category); // aparece na lista mesmo se não for uma das 5 principais
+    setTimeout(() => {
+      const radio = [...form.querySelectorAll<HTMLInputElement>("input[name=category]")].find((r) => r.value === category);
+      if (radio && !picked()) {
+        radio.checked = true;
+        setRemembered(true);
+      }
+    }, 0);
+  }
 
   function applyFill(f: PhraseFill) {
     setFilled({ kind: f.kind, amount: f.amount, category: f.category, description: f.description, date: f.date });
@@ -186,8 +208,14 @@ export function TransactionForm({ today, editId, initial: given, startKind, bill
             <label className="block">
               <span className="text-sm text-muted">Descrição (opcional)</span>
               <input name="description" maxLength={100} placeholder={current.example} defaultValue={initial?.description}
+                onBlur={(e) => remember(e.currentTarget)} onInput={() => setRemembered(false)}
                 className="mt-1 w-full rounded-2xl bg-card px-4 py-3 outline-none" />
             </label>
+            {remembered && (
+              <p role="status" className="nf-fade-in -mt-3 flex items-center gap-1.5 px-1 text-sm text-muted">
+                <Check size={15} className="text-income" /> Marquei a mesma categoria da última vez.
+              </p>
+            )}
 
             <fieldset>
               <legend className="mb-2 text-sm text-muted">Data</legend>

@@ -5,6 +5,7 @@ import { Suspense } from "react";
 
 import { leave } from "@/app/actions";
 import { LoadingLogo } from "@/components/loading-logo";
+import { DeleteAccountButton } from "@/components/delete-account";
 import { CopyButton, FeedbackForm } from "@/components/menu-client";
 import { NotificationsPanel } from "@/components/notifications";
 import * as db from "@/lib/db";
@@ -30,6 +31,8 @@ async function Menu({ searchParams }: { searchParams: PageProps<"/menu">["search
   const card = "space-y-3 rounded-3xl bg-card p-4";
   // A seção só aparece com as chaves configuradas na Vercel e o SQL rodado
   const notifications = pushConfigured() && (await db.notificationsReady());
+  // "Apagar minha conta" aparece depois do SQL web/sql/apagar-conta.sql
+  const deletion = await db.deletionReady();
 
   return (
     <div className="nf-fade-in mx-auto max-w-[520px] space-y-4">
@@ -76,6 +79,7 @@ async function Menu({ searchParams }: { searchParams: PageProps<"/menu">["search
         <a href="/api/exportar" download className="flex w-full items-center justify-center gap-2 rounded-2xl border border-line py-3 font-semibold">
           <Download size={18} /> Baixar meus dados
         </a>
+        {deletion && <DeleteAccountButton />}
       </section>
 
       <section id="sugestao" className={card}>
