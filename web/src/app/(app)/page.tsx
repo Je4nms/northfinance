@@ -111,7 +111,7 @@ async function Home({ searchParams }: { searchParams: PageProps<"/">["searchPara
         </section>
       )}
 
-      <div className="grid gap-8 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
         <div className="space-y-5">
           {/* Troca de mês */}
           <nav className="flex items-center justify-center gap-4 font-bold">
@@ -204,7 +204,7 @@ function Goal({ spent, goal, today }: { spent: number; goal: number | null; toda
           name="goal"
           placeholder="Ex.: 1.500,00"
           defaultValue={goal ? centsToInput(goal) : ""}
-          className="min-w-0 flex-1 rounded-xl border border-line bg-bg px-3 py-2"
+          className="w-0 min-w-0 flex-1 rounded-xl border border-line bg-bg px-3 py-2"
         />
         <button className="rounded-xl bg-primary px-4 py-2 font-semibold text-white">Salvar</button>
       </form>
@@ -241,7 +241,7 @@ function Goal({ spent, goal, today }: { spent: number; goal: number | null; toda
   return (
     <div className="space-y-4 rounded-3xl bg-card p-4">
       <div className="flex items-center gap-4">
-        <div className="relative h-24 w-24 flex-none">
+        <div className="relative h-[92px] w-[92px] flex-none">
           <svg viewBox="0 0 80 80" className="h-full w-full -rotate-90">
             <circle cx="40" cy="40" r={radius} fill="none" stroke="var(--border)" strokeWidth="8" />
             <circle cx="40" cy="40" r={radius} fill="none" stroke={tone} strokeWidth="8" strokeLinecap="round"
