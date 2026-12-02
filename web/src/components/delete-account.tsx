@@ -25,8 +25,8 @@ export function DeleteAccountButton() {
               Seus gastos, ganhos, contas a pagar, metas e configurações serão apagados.
             </p>
             <p className="rounded-2xl bg-card p-3.5 text-sm">
-              <b>Você tem 3 dias para mudar de ideia.</b> É só entrar de novo com o Google e tocar em &ldquo;Recuperar&rdquo;.
-              Depois disso, tudo é apagado para sempre.
+              <b>Você tem 3 dias para mudar de ideia.</b> Se mudar, é só entrar de novo com o Google e tocar em &ldquo;Recuperar&rdquo;.
+              Se não recuperar nesse prazo, tudo será apagado para sempre.
             </p>
             <p className="text-sm text-muted">
               Quer guardar uma cópia antes?{" "}
