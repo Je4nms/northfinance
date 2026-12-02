@@ -40,7 +40,7 @@ export default function Page() {
       <li><b>Login:</b> feito pelo Google.</li>
       </ul>
       <h2 className="pt-2 text-lg font-bold">Seus direitos</h2>
-      <p>Pela Lei Geral de Proteção de Dados (LGPD), você pode pedir a qualquer momento para <b>ver</b>, <b>corrigir</b> ou <b>apagar</b> os seus dados. É só falar com quem te convidou para o NorthFinance, ou abrir um pedido em <a href="https://github.com/Je4nms/northfinance/issues" className="text-primary underline">github.com/Je4nms/northfinance</a>. Os lançamentos também podem ser apagados por você mesmo, no <b>Extrato</b>. E você pode <b>baixar uma cópia</b> de todos os seus lançamentos a qualquer momento, em <b>Menu → Seus dados</b>.</p>
+      <p>Pela Lei Geral de Proteção de Dados (LGPD), você pode pedir a qualquer momento para <b>ver</b>, <b>corrigir</b> ou <b>apagar</b> os seus dados. É só falar com quem te convidou para o NorthFinance, ou abrir um pedido em <a href="https://github.com/Je4nms/northfinance/issues" className="text-primary underline">github.com/Je4nms/northfinance</a>. Os lançamentos também podem ser apagados por você mesmo, no <b>Extrato</b>. E você pode <b>baixar uma cópia</b> de todos os seus lançamentos a qualquer momento, em <b>Menu → Seus dados</b>. Para apagar tudo de uma vez, use <b>Menu → Seus dados → Apagar minha conta</b>: você tem 3 dias para mudar de ideia e, depois disso, todos os seus dados são apagados para sempre.</p>
     </main>
   );
 }

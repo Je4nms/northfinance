@@ -272,6 +272,46 @@ export async function fillFromPhrase(text: string): Promise<{ fill?: PhraseFill;
   }
 }
 
+// --- Apagar minha conta (3 dias para recuperar) ---
+
+/** Primeiro passo: marca a conta para apagar e sai. Nos próximos 3 dias, entrando de novo dá para recuperar. */
+export async function requestAccountDeletion() {
+  const member = await currentMember();
+  if (!(await db.deletionReady())) return;
+  await db.requestDeletion(member.email);
+  await signOut({ redirectTo: "/entrar?conta=apagando" });
+}
+
+/** Mudou de ideia: tudo volta como estava. */
+export async function recoverAccount() {
+  const user = await currentUser();
+  if (!user) redirect("/entrar");
+  await db.cancelDeletion(user.email);
+  redirect("/");
+}
+
+/** Não quer esperar os 3 dias: apaga tudo agora e sai. */
+export async function deleteAccountImmediately() {
+  const user = await currentUser();
+  if (!user) redirect("/entrar");
+  // Só apaga na hora quem já tinha pedido para apagar (o botão só aparece nessa tela)
+  if ((await db.memberStatus(user.email)) !== "deleting") redirect("/");
+  await db.deleteAccountNow(user.email);
+  await signOut({ redirectTo: "/entrar?conta=apagada" });
+}
+
+// --- Lembrar a categoria ---
+
+/** A categoria usada da última vez com essa descrição (ex.: "Uber" → Transporte), ou null. */
+export async function rememberCategory(kind: string, description: string): Promise<string | null> {
+  const member = await currentMember();
+  const text = String(description ?? "").replace(/\s+/g, " ").trim().slice(0, 100);
+  if (text.length < 2 || (kind !== "expense" && kind !== "income")) return null;
+  const category = await db.lastCategoryFor(member.email, kind, text);
+  const allowed: string[] = kind === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+  return category && allowed.includes(category) ? category : null;
+}
+
 // --- Notificações ---
 
 /** Guarda o aparelho que aceitou receber avisos (vem do navegador: endpoint e chaves). */
