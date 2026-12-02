@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { deleteTransaction } from "@/app/actions";
+import { deleteInstallmentPurchase, deleteTransaction } from "@/app/actions";
 import { LoadingLogo } from "@/components/loading-logo";
 import { TransactionForm } from "@/components/transaction-form";
 import * as db from "@/lib/db";
@@ -32,13 +32,17 @@ async function Edit({ params }: { params: PageProps<"/lancamento/[id]">["params"
   const t = Number.isSafeInteger(id) ? await db.getTransaction(member.email, id) : null;
   if (!t) notFound();
   const today = todayInSaoPaulo();
-  const mostUsed = await db.topExpenseCategories(member.email, shiftMonth(today, -3));
+  const [mostUsed, installment] = await Promise.all([
+    db.topExpenseCategories(member.email, shiftMonth(today, -3)),
+    db.installmentOf(member.email, t.id),
+  ]);
 
   return (
     <div className="space-y-4">
       <TransactionForm
         today={isoDate(today)}
         editId={t.id}
+        allowFuture={installment !== null}
         favorites={favoriteExpenseCategories(mostUsed)}
         initial={{
           kind: t.kind,
@@ -48,11 +52,28 @@ async function Edit({ params }: { params: PageProps<"/lancamento/[id]">["params"
           date: isoDate(t.occurredOn),
         }}
       />
-      <form action={deleteTransaction.bind(null, t.id)}>
-        <button className="flex w-full items-center justify-center gap-2 rounded-2xl border border-line py-3.5 font-semibold text-expense">
-          <Trash2 size={18} /> Apagar lançamento
-        </button>
-      </form>
+      {installment ? (
+        // Parcela de uma compra: apagar só esta ou todas as parcelas
+        <div className="space-y-2">
+          <p className="text-center text-sm text-muted">Esta é a parcela {installment.number} de {installment.total} de uma compra parcelada.</p>
+          <form action={deleteTransaction.bind(null, t.id)}>
+            <button className="flex w-full items-center justify-center gap-2 rounded-2xl border border-line py-3.5 font-semibold text-expense">
+              <Trash2 size={18} /> Apagar só esta parcela
+            </button>
+          </form>
+          <form action={deleteInstallmentPurchase.bind(null, installment.group, "/extrato")}>
+            <button className="flex w-full items-center justify-center gap-2 rounded-2xl border border-line py-3.5 font-semibold text-expense">
+              <Trash2 size={18} /> Apagar a compra inteira ({installment.total} parcelas)
+            </button>
+          </form>
+        </div>
+      ) : (
+        <form action={deleteTransaction.bind(null, t.id)}>
+          <button className="flex w-full items-center justify-center gap-2 rounded-2xl border border-line py-3.5 font-semibold text-expense">
+            <Trash2 size={18} /> Apagar lançamento
+          </button>
+        </form>
+      )}
     </div>
   );
 }
