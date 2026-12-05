@@ -25,7 +25,7 @@ async function Form({ searchParams }: { searchParams: PageProps<"/anotar">["sear
   const member = await currentMember();
   const params = await searchParams;
   const today = todayInSaoPaulo();
-  const [bills, recurring, mostUsed, phrasesOn, canSplit, installments] = await Promise.all([
+  const [bills, recurring, mostUsed, phrasesOn, canSplit, installments, custom, canCreate] = await Promise.all([
     db.listBills(member.email),
     db.listRecurring(member.email),
     db.topExpenseCategories(member.email, shiftMonth(today, -3)),
@@ -34,6 +34,9 @@ async function Form({ searchParams }: { searchParams: PageProps<"/anotar">["sear
     // "Parcelado" só aparece depois do SQL web/sql/parcelas.sql
     db.installmentsReady(),
     db.listInstallmentPurchases(member.email, today),
+    // Categorias que a pessoa criou; "+ Nova" só aparece depois do SQL web/sql/categorias.sql
+    db.listCustomCategories(member.email),
+    db.customCategoriesReady(),
   ]);
   return (
     <TransactionForm
@@ -45,6 +48,8 @@ async function Form({ searchParams }: { searchParams: PageProps<"/anotar">["sear
       }))}
       favorites={favoriteExpenseCategories(mostUsed)}
       canSplit={canSplit}
+      custom={custom}
+      canCreate={canCreate}
       installments={installments.map(({ group, name, category, total, paid, remainingCents }) => ({ group, name, category, total, paid, remainingCents }))}
       quick={phrasesOn ? { consented: await db.hasAiConsent(member.email) } : undefined}
       pushKey={pushConfigured() && (await db.notificationsReady()) ? process.env.VAPID_PUBLIC_KEY : undefined}

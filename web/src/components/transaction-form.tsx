@@ -8,7 +8,8 @@ import { CategoryGlyph, CategoryIcon } from "@/components/category-icon";
 import { MoneyInput } from "@/components/money-input";
 import { PushHint } from "@/components/notifications";
 import { QuickEntry } from "@/components/quick-entry";
-import { categoryName, EXPENSE_CATEGORIES, INCOME_CATEGORIES } from "@/lib/categories";
+import { CategoryEditor, NewCategoryChip } from "@/components/category-editor";
+import { categoryName, EXPENSE_CATEGORIES, INCOME_CATEGORIES, OTHERS, type CustomCategory } from "@/lib/categories";
 import { haptic } from "@/lib/haptic";
 import { installmentAmounts, MAX_INSTALLMENTS, MIN_INSTALLMENTS } from "@/lib/installments";
 import { parseBRL, toBRL } from "@/lib/money";
@@ -31,11 +32,13 @@ const KINDS: { value: Kind; label: string; icon: LucideIcon; color: string; hint
  * Formulário do Anotar (Gasto, Ganho ou A pagar) e do Editar (só Gasto ou Ganho).
  * "A pagar" guarda uma conta que vence todo mês: o app avisa antes, e você confirma quando pagar.
  */
-export function TransactionForm({ today, editId, initial: given, startKind, bills = [], recurring = [], installments = [], favorites, pushKey, quick, canSplit, allowFuture }: {
+export function TransactionForm({ today, editId, initial: given, startKind, bills = [], recurring = [], installments = [], favorites, pushKey, quick, canSplit, allowFuture, custom = [], canCreate }: {
   today: string; editId?: number; initial?: Initial; startKind?: Kind; bills?: BillItem[]; recurring?: RecurringItem[];
   installments?: InstallmentItem[]; // compras parceladas com parcelas ainda por vir
   canSplit?: boolean; // "Parcelado" (só no Anotar, depois do SQL das parcelas)
   allowFuture?: boolean; // editando uma parcela de um mês que ainda não chegou
+  custom?: CustomCategory[]; // categorias que a pessoa criou
+  canCreate?: boolean; // mostra "+ Nova" (depois do SQL das categorias)
   quick?: { consented: boolean }; // "Escreva do seu jeito" (só no Anotar, quando a IA está ativada)
   pushKey?: string; // chave pública das notificações: mostra o convite "Ativar avisos" perto das contas
   favorites?: string[]; // as 5 categorias de gasto que aparecem primeiro
@@ -57,6 +60,10 @@ export function TransactionForm({ today, editId, initial: given, startKind, bill
   const dateInput = useRef<HTMLInputElement>(null);
   const [celebrate, setCelebrate] = useState(false);
   const [remembered, setRemembered] = useState(false); // "Usei a mesma categoria da última vez"
+  const [creating, setCreating] = useState(false); // janela "Nova categoria"
+  // Categoria recém-criada esperando aparecer na lista para ser marcada
+  const toCheck = useRef<string | null>(null);
+  const [created, setCreated] = useState<Record<"expense" | "income", string[]>>({ expense: [], income: [] });
   // Compra parcelada: em quantas vezes, se o valor digitado é o total ou o de cada parcela, e quando cai a 1ª
   const [split, setSplit] = useState(false);
   const [times, setTimes] = useState(10);
@@ -91,7 +98,11 @@ export function TransactionForm({ today, editId, initial: given, startKind, bill
   }, [celebrate]);
 
   // Gastos e contas: só as 5 principais (e a já escolhida, no Editar), com "Mais categorias" para as outras
-  const all = kind === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+  // As do app, as que a pessoa criou (inclusive agora há pouco) e "Outros" sempre no fim
+  const groupKind = kind === "income" ? "income" : "expense";
+  const builtIn = (kind === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES).filter((c) => c !== OTHERS);
+  const mine = [...new Set([...custom.filter((c) => c.kind === groupKind).map((c) => c.category), ...created[groupKind]])];
+  const all = [...builtIn, ...mine, OTHERS];
   const preselected = isBill ? "💡 Contas" : initial?.category;
   // Na ordem de uso (a mais usada primeiro); a já escolhida entra no fim, se não estiver entre elas
   const top = kind === "income" || !favorites
@@ -120,12 +131,30 @@ export function TransactionForm({ today, editId, initial: given, startKind, bill
     if (!category || picked()) return; // a pessoa pode ter escolhido enquanto o app procurava
     setKept(category); // aparece na lista mesmo se não for uma das 5 principais
     setTimeout(() => {
-      const radio = [...form.querySelectorAll<HTMLInputElement>("input[name=category]")].find((r) => r.value === category);
-      if (radio && !picked()) {
-        radio.checked = true;
-        setRemembered(true);
-      }
+      if (!picked() && check(category)) setRemembered(true);
     }, 0);
+  }
+
+  /** Marca a categoria na lista (depois que ela aparece na tela). */
+  function check(category: string): boolean {
+    const form = document.getElementById("transaction-form") as HTMLFormElement | null;
+    const radio = [...(form?.querySelectorAll<HTMLInputElement>("input[name=category]") ?? [])].find((r) => r.value === category);
+    if (radio) radio.checked = true;
+    return Boolean(radio);
+  }
+
+  // Depois de cada desenho da tela, marca a categoria recém-criada (se ela já apareceu)
+  useEffect(() => {
+    if (toCheck.current && check(toCheck.current)) toCheck.current = null;
+  });
+
+  /** Criou uma categoria no "+ Nova": ela entra na lista e já fica marcada. */
+  function onCreated(category: string, k: "expense" | "income") {
+    setCreated((prev) => ({ ...prev, [k]: [...prev[k], category] }));
+    setKept(category);
+    setCreating(false);
+    setRemembered(false);
+    toCheck.current = category; // marca assim que a lista nova estiver na tela
   }
 
   function applyFill(f: PhraseFill) {
@@ -253,6 +282,7 @@ export function TransactionForm({ today, editId, initial: given, startKind, bill
                 </span>
               </label>
             ))}
+            {canCreate && <NewCategoryChip onClick={() => setCreating(true)} />}
           </div>
           {top.length < all.length && (
             allCategories ? (
@@ -371,6 +401,8 @@ export function TransactionForm({ today, editId, initial: given, startKind, bill
           remove: deleteRecurring.bind(null, r.id), removeLabel: `Parar de repetir ${r.name}`,
         }))} />
       )}
+
+      {creating && <CategoryEditor kind={groupKind} onSaved={onCreated} onClose={() => setCreating(false)} />}
 
       {/* Confirmação animada: um ✓ verde que aparece e some */}
       {celebrate && (

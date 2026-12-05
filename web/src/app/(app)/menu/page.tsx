@@ -1,10 +1,11 @@
 // Menu no estilo "perfil": foto, nome e as opções em blocos
-import { Bell, ChevronRight, Compass, Download, Info, LogOut, MessageSquare, UserPlus } from "lucide-react";
+import { Bell, ChevronRight, Compass, Download, Info, LogOut, MessageSquare, Tag, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 
 import { leave } from "@/app/actions";
 import { LoadingLogo } from "@/components/loading-logo";
+import { CategoriesPanel } from "@/components/category-editor";
 import { DeleteAccountButton } from "@/components/delete-account";
 import { CopyButton, FeedbackForm } from "@/components/menu-client";
 import { NotificationsPanel } from "@/components/notifications";
@@ -33,6 +34,8 @@ async function Menu({ searchParams }: { searchParams: PageProps<"/menu">["search
   const notifications = pushConfigured() && (await db.notificationsReady());
   // "Apagar minha conta" aparece depois do SQL web/sql/apagar-conta.sql
   const deletion = await db.deletionReady();
+  // "Suas categorias" aparece depois do SQL web/sql/categorias.sql
+  const categories = (await db.customCategoriesReady()) ? await db.listCustomCategories(member.email) : null;
 
   return (
     <div className="nf-fade-in mx-auto max-w-[520px] space-y-4">
@@ -68,6 +71,13 @@ async function Menu({ searchParams }: { searchParams: PageProps<"/menu">["search
         <section id="notificacoes" className={card}>
           <h2 className="flex items-center gap-2 font-bold"><Bell size={18} className="text-primary" /> Notificações</h2>
           <NotificationsPanel publicKey={process.env.VAPID_PUBLIC_KEY!} />
+        </section>
+      )}
+
+      {categories && (
+        <section id="categorias" className={card}>
+          <h2 className="flex items-center gap-2 font-bold"><Tag size={18} className="text-primary" /> Suas categorias</h2>
+          <CategoriesPanel categories={categories} />
         </section>
       )}
 

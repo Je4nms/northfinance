@@ -7,7 +7,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { signIn, signOut } from "@/auth";
-import { categoryName, EXPENSE_CATEGORIES, INCOME_CATEGORIES } from "@/lib/categories";
+import { categoryName, CUSTOM_ICONS, customCategory, MAX_CUSTOM_CATEGORIES, readCategoryName } from "@/lib/categories";
 import * as db from "@/lib/db";
 import { isGoalIcon } from "@/lib/goals";
 import { installmentAmounts, installmentDates, installmentLabel, MAX_INSTALLMENTS, MIN_INSTALLMENTS } from "@/lib/installments";
@@ -46,13 +46,13 @@ export async function acceptInvite(_: FormState, form: FormData): Promise<FormSt
 }
 
 /** Lê e confere os campos do formulário de lançamento (o mesmo do Anotar e do Editar). */
-function readTransaction(form: FormData, allowFuture = false) {
+async function readTransaction(owner: string, form: FormData, allowFuture = false) {
   const kind: db.Kind = form.get("kind") === "income" ? "income" : "expense";
   const amountCents = parseBRL(String(form.get("amount") ?? ""));
   const category = String(form.get("category") ?? "");
   const description = String(form.get("description") ?? "").trim().slice(0, 100) || null;
   const occurredOn = String(form.get("date") ?? "");
-  const allowed = kind === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+  const allowed = await db.allowedCategories(owner, kind); // as do app e as que a pessoa criou
 
   if (!amountCents || amountCents <= 0) return { error: "Coloque o valor." };
   if (amountCents > MAX_CENTS) return { error: "Valor alto demais. O máximo é R$ 1.000.000,00." };
@@ -67,7 +67,7 @@ function readTransaction(form: FormData, allowFuture = false) {
 
 export async function addTransaction(_: FormState, form: FormData): Promise<FormState> {
   const member = await currentMember();
-  const read = readTransaction(form);
+  const read = await readTransaction(member.email, form);
   if (!("data" in read) || !read.data) return { error: read.error };
   if (read.data.kind === "expense" && form.get("parcelado") === "on") return addInstallmentPurchase(member.email, read.data, read.day!, form);
   await db.addTransaction(member.email, read.data);
@@ -130,7 +130,7 @@ export async function deleteInstallmentPurchase(group: string, redirectTo?: stri
 export async function updateTransaction(id: number, _: FormState, form: FormData): Promise<FormState> {
   const member = await currentMember();
   if (!Number.isSafeInteger(id)) return { error: "Lançamento não encontrado." };
-  const read = readTransaction(form, (await db.installmentOf(member.email, id)) !== null);
+  const read = await readTransaction(member.email, form, (await db.installmentOf(member.email, id)) !== null);
   if (!("data" in read) || !read.data) return { error: read.error };
   await db.updateTransaction(member.email, id, read.data);
   redirect("/extrato");
@@ -156,7 +156,7 @@ export async function addBill(_: FormState, form: FormData): Promise<FormState> 
   if (!amountCents || amountCents <= 0) return { error: "Coloque o valor." };
   if (amountCents > MAX_CENTS) return { error: "Valor alto demais. O máximo é R$ 1.000.000,00." };
   if (!Number.isInteger(dueDay) || dueDay < 1 || dueDay > 31) return { error: "Escolha o dia do vencimento (1 a 31)." };
-  if (!EXPENSE_CATEGORIES.includes(category)) return { error: "Escolha uma categoria." };
+  if (!(await db.allowedCategories(member.email, "expense")).includes(category)) return { error: "Escolha uma categoria." };
 
   const firstDue = firstDueDate(todayInSaoPaulo(), dueDay);
   const saved = await db.addBill(member.email, { name, amountCents, category, dueDay, nextDue: isoDate(firstDue) });
@@ -309,7 +309,7 @@ export async function fillFromPhrase(text: string): Promise<{ fill?: PhraseFill;
   }
   await db.recordPhrase(member.email);
   try {
-    const result = await readPhrase(phrase, todayInSaoPaulo());
+    const result = await readPhrase(phrase, todayInSaoPaulo(), await db.listCustomCategories(member.email));
     if ("error" in result) return { error: result.error };
     const { kind, amountCents, category, description, date, more } = result.ok;
     return { fill: { kind, amount: centsToInput(amountCents), category, description, date, more } };
@@ -347,6 +347,46 @@ export async function deleteAccountImmediately() {
   await signOut({ redirectTo: "/entrar?conta=apagada" });
 }
 
+// --- Categorias personalizadas ---
+
+export type CategoryResult = { category?: string; error?: string };
+
+/** Cria uma categoria da pessoa. Devolve o texto da categoria (ex.: "🏋️ Academia") para já marcar no Anotar. */
+export async function createCategory(kind: string, rawName: string, icon: string): Promise<CategoryResult> {
+  const member = await currentMember();
+  if (!(await db.customCategoriesReady())) return { error: "As categorias personalizadas ainda não foram ativadas." };
+  if (kind !== "expense" && kind !== "income") return { error: "Tipo inválido." };
+  if (!(CUSTOM_ICONS as readonly string[]).includes(icon)) return { error: "Escolha um ícone." };
+  const mine = await db.listCustomCategories(member.email);
+  if (mine.length >= MAX_CUSTOM_CATEGORIES) return { error: `Você já tem ${MAX_CUSTOM_CATEGORIES} categorias suas. Apague uma no Menu para criar outra.` };
+  const read = readCategoryName(String(rawName ?? ""), mine.map((c) => c.name));
+  if ("error" in read) return { error: read.error };
+  await db.addCustomCategory(member.email, { kind, name: read.name, icon });
+  refresh();
+  return { category: customCategory(icon, read.name) };
+}
+
+/** Renomeia ou troca o ícone (os lançamentos mudam junto). */
+export async function updateCategory(id: number, rawName: string, icon: string): Promise<CategoryResult> {
+  const member = await currentMember();
+  if (!Number.isSafeInteger(id)) return { error: "Categoria não encontrada." };
+  if (!(CUSTOM_ICONS as readonly string[]).includes(icon)) return { error: "Escolha um ícone." };
+  const others = (await db.listCustomCategories(member.email)).filter((c) => c.id !== id);
+  const read = readCategoryName(String(rawName ?? ""), others.map((c) => c.name));
+  if ("error" in read) return { error: read.error };
+  if (!(await db.updateCustomCategory(member.email, id, { name: read.name, icon }))) return { error: "Categoria não encontrada." };
+  refresh();
+  return { category: customCategory(icon, read.name) };
+}
+
+/** Apaga a categoria; o que estava nela vai para "Outros". */
+export async function deleteCategory(id: number) {
+  const member = await currentMember();
+  if (!Number.isSafeInteger(id)) return;
+  await db.deleteCustomCategory(member.email, id);
+  refresh();
+}
+
 // --- Lembrar a categoria ---
 
 /** A categoria usada da última vez com essa descrição (ex.: "Uber" → Transporte), ou null. */
@@ -355,7 +395,7 @@ export async function rememberCategory(kind: string, description: string): Promi
   const text = String(description ?? "").replace(/\s+/g, " ").trim().slice(0, 100);
   if (text.length < 2 || (kind !== "expense" && kind !== "income")) return null;
   const category = await db.lastCategoryFor(member.email, kind, text);
-  const allowed: string[] = kind === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+  const allowed = await db.allowedCategories(member.email, kind);
   return category && allowed.includes(category) ? category : null;
 }
 
