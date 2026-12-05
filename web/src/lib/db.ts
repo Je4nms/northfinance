@@ -180,6 +180,81 @@ export async function addTransaction(
   `;
 }
 
+// --- Compras parceladas (colunas criadas por web/sql/parcelas.sql) ---
+
+let installmentColumns = false; // depois de achar as colunas uma vez, não precisa olhar de novo
+
+export async function installmentsReady(): Promise<boolean> {
+  if (installmentColumns) return true;
+  const [{ ok }] = await sql`
+    SELECT EXISTS (
+      SELECT 1 FROM information_schema.columns WHERE table_name = 'transactions' AND column_name = 'installment_group'
+    ) AS ok
+  `;
+  installmentColumns = ok;
+  return ok;
+}
+
+/** Salva todas as parcelas de uma compra de uma vez (ou nenhuma, se der erro). */
+export async function addInstallments(
+  owner: string,
+  p: { category: string; amounts: number[]; dates: string[]; labels: string[] },
+): Promise<void> {
+  const group = crypto.randomUUID();
+  const total = p.amounts.length;
+  await sql.begin(async (tx) => {
+    for (let i = 0; i < total; i++) {
+      await tx`
+        INSERT INTO transactions (owner, kind, amount_cents, category, description, occurred_on, installment_group, installment_number, installment_total)
+        VALUES (${owner}, 'expense', ${p.amounts[i]}, ${p.category}, ${p.labels[i]}, ${p.dates[i]}, ${group}, ${i + 1}, ${total})
+      `;
+    }
+  });
+}
+
+export type InstallmentPurchase = {
+  group: string; name: string; category: string; total: number;
+  totalCents: number; paid: number; remainingCents: number;
+};
+
+/** Compras parceladas que ainda têm parcelas para vir (as já terminadas somem da lista). */
+export async function listInstallmentPurchases(owner: string, today: Date): Promise<InstallmentPurchase[]> {
+  if (!(await installmentsReady())) return [];
+  const rows = await sql`
+    SELECT installment_group::text AS grp,
+           MIN(category) AS category,
+           MIN(regexp_replace(description, ' \\(\\d+/\\d+\\)$', '')) AS name,
+           MAX(installment_total)::int AS total,
+           SUM(amount_cents)::bigint AS total_cents,
+           COUNT(*) FILTER (WHERE occurred_on <= ${today})::int AS paid,
+           COALESCE(SUM(amount_cents) FILTER (WHERE occurred_on > ${today}), 0)::bigint AS remaining
+    FROM transactions
+    WHERE owner = ${owner} AND installment_group IS NOT NULL
+    GROUP BY installment_group
+    HAVING COUNT(*) FILTER (WHERE occurred_on > ${today}) > 0
+    ORDER BY MIN(occurred_on) DESC
+  `;
+  return rows.map((r) => ({
+    group: r.grp, name: r.name, category: r.category, total: r.total,
+    totalCents: Number(r.total_cents), paid: r.paid, remainingCents: Number(r.remaining),
+  }));
+}
+
+/** Se o lançamento é parcela de uma compra: qual compra, qual parcela e de quantas. */
+export async function installmentOf(owner: string, id: number): Promise<{ group: string; number: number; total: number } | null> {
+  if (!(await installmentsReady())) return null;
+  const rows = await sql`
+    SELECT installment_group::text AS grp, installment_number AS n, installment_total AS t
+    FROM transactions WHERE id = ${id} AND owner = ${owner} AND installment_group IS NOT NULL
+  `;
+  return rows[0] ? { group: rows[0].grp, number: rows[0].n, total: rows[0].t } : null;
+}
+
+/** Apaga todas as parcelas de uma compra. */
+export async function deleteInstallmentPurchase(owner: string, group: string): Promise<void> {
+  await sql`DELETE FROM transactions WHERE owner = ${owner} AND installment_group = ${group}::uuid`;
+}
+
 /** O "owner" no WHERE garante que ninguém apaga o lançamento de outra pessoa. */
 export async function deleteTransaction(owner: string, id: number): Promise<void> {
   await sql`DELETE FROM transactions WHERE id = ${id} AND owner = ${owner}`;

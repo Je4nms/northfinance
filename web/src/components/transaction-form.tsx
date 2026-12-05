@@ -3,18 +3,20 @@
 import { ArrowDown, ArrowUp, CalendarClock, CalendarDays, Check, ChevronDown, ChevronUp, Info, Repeat, Trash2, type LucideIcon } from "lucide-react";
 import { useActionState, useEffect, useRef, useState } from "react";
 
-import { addBill, addTransaction, deleteBill, deleteRecurring, rememberCategory, updateTransaction, type FormState, type PhraseFill } from "@/app/actions";
+import { addBill, addTransaction, deleteBill, deleteInstallmentPurchase, deleteRecurring, rememberCategory, updateTransaction, type FormState, type PhraseFill } from "@/app/actions";
 import { CategoryGlyph, CategoryIcon } from "@/components/category-icon";
 import { MoneyInput } from "@/components/money-input";
 import { PushHint } from "@/components/notifications";
 import { QuickEntry } from "@/components/quick-entry";
 import { categoryName, EXPENSE_CATEGORIES, INCOME_CATEGORIES } from "@/lib/categories";
 import { haptic } from "@/lib/haptic";
-import { toBRL } from "@/lib/money";
+import { installmentAmounts, MAX_INSTALLMENTS, MIN_INSTALLMENTS } from "@/lib/installments";
+import { parseBRL, toBRL } from "@/lib/money";
 
 type Initial = { kind: "expense" | "income"; amount: string; category: string; description: string; date: string };
 type Kind = "expense" | "income" | "bill";
 export type BillItem = { id: number; name: string; amountCents: number; category: string; dueDay: number };
+export type InstallmentItem = { group: string; name: string; category: string; total: number; paid: number; remainingCents: number };
 export type RecurringItem = { id: number; kind: "expense" | "income"; name: string; amountCents: number; category: string; dayOfMonth: number };
 
 // Cada opção do Anotar: ícone e cor (só no ícone e na linha do valor), a frase que explica,
@@ -29,8 +31,11 @@ const KINDS: { value: Kind; label: string; icon: LucideIcon; color: string; hint
  * Formulário do Anotar (Gasto, Ganho ou A pagar) e do Editar (só Gasto ou Ganho).
  * "A pagar" guarda uma conta que vence todo mês: o app avisa antes, e você confirma quando pagar.
  */
-export function TransactionForm({ today, editId, initial: given, startKind, bills = [], recurring = [], favorites, pushKey, quick }: {
+export function TransactionForm({ today, editId, initial: given, startKind, bills = [], recurring = [], installments = [], favorites, pushKey, quick, canSplit, allowFuture }: {
   today: string; editId?: number; initial?: Initial; startKind?: Kind; bills?: BillItem[]; recurring?: RecurringItem[];
+  installments?: InstallmentItem[]; // compras parceladas com parcelas ainda por vir
+  canSplit?: boolean; // "Parcelado" (só no Anotar, depois do SQL das parcelas)
+  allowFuture?: boolean; // editando uma parcela de um mês que ainda não chegou
   quick?: { consented: boolean }; // "Escreva do seu jeito" (só no Anotar, quando a IA está ativada)
   pushKey?: string; // chave pública das notificações: mostra o convite "Ativar avisos" perto das contas
   favorites?: string[]; // as 5 categorias de gasto que aparecem primeiro
@@ -52,6 +57,12 @@ export function TransactionForm({ today, editId, initial: given, startKind, bill
   const dateInput = useRef<HTMLInputElement>(null);
   const [celebrate, setCelebrate] = useState(false);
   const [remembered, setRemembered] = useState(false); // "Usei a mesma categoria da última vez"
+  // Compra parcelada: em quantas vezes, se o valor digitado é o total ou o de cada parcela, e quando cai a 1ª
+  const [split, setSplit] = useState(false);
+  const [times, setTimes] = useState(10);
+  const [mode, setMode] = useState<"total" | "parcela">("total");
+  const [firstNext, setFirstNext] = useState(true);
+  const [amountText, setAmountText] = useState(given?.amount ?? "");
   const isBill = kind === "bill";
   const save = editId ? updateTransaction.bind(null, editId) : isBill ? addBill : addTransaction;
   const [state, action, pending] = useActionState<FormState, FormData>(async (prev, form) => {
@@ -60,6 +71,10 @@ export function TransactionForm({ today, editId, initial: given, startKind, bill
       (document.getElementById("transaction-form") as HTMLFormElement)?.reset();
       if (filled) { setFilled(null); setFormKey((k) => k + 1); }
       setRemembered(false);
+      setSplit(false);
+      setMode("total");
+      setFirstNext(true);
+      setAmountText("");
       setDateMode("today");
       setKept(null);
       setAllCategories(false);
@@ -87,7 +102,11 @@ export function TransactionForm({ today, editId, initial: given, startKind, bill
   const kinds = editId ? KINDS.filter((k) => k.value !== "bill") : KINDS;
   const current = KINDS.find((k) => k.value === kind)!;
   const index = kinds.findIndex((k) => k.value === kind);
-  const choose = (k: Kind) => { setKind(k); setAllCategories(false); setKept(null); setRemembered(false); };
+  const choose = (k: Kind) => { setKind(k); setAllCategories(false); setKept(null); setRemembered(false); setSplit(false); };
+  const splitting = split && kind === "expense" && !editId;
+  // Prévia: "10x de R$ 200,00" ou "Total: R$ 2.199,00"
+  const typed = parseBRL(amountText);
+  const parts = typed > 0 && (mode === "parcela" || typed >= times) ? installmentAmounts(typed, times, mode) : null;
 
   /**
    * "Lembrar a categoria": ao sair da descrição, se nenhuma categoria foi escolhida,
@@ -115,6 +134,7 @@ export function TransactionForm({ today, editId, initial: given, startKind, bill
     setAllCategories(false);
     setKept(f.category); // a categoria escolhida aparece mesmo se não for uma das 5 principais
     setDateMode(f.date === today ? "today" : f.date === yesterday ? "yesterday" : "other");
+    setAmountText(f.amount);
     setFormKey((k) => k + 1);
   }
 
@@ -124,6 +144,14 @@ export function TransactionForm({ today, editId, initial: given, startKind, bill
 
       <form key={formKey} id="transaction-form" action={action} className={`space-y-5 ${quick && !editId && !isBill ? "mt-4" : ""}`}>
         <input type="hidden" name="kind" value={kind} />
+        {splitting && (
+          <>
+            <input type="hidden" name="parcelado" value="on" />
+            <input type="hidden" name="vezes" value={times} />
+            <input type="hidden" name="modo" value={mode} />
+            <input type="hidden" name="primeira" value={firstNext ? "proximo" : "este"} />
+          </>
+        )}
         <div>
           {/* Seletor com um "botão" que desliza até a opção escolhida; a cor fica só no ícone dela */}
           <div className={`relative grid rounded-2xl border border-line bg-card p-1 ${kinds.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
@@ -150,13 +178,67 @@ export function TransactionForm({ today, editId, initial: given, startKind, bill
         </div>
 
         <label className="block">
-          <span className="text-sm text-muted">Valor</span>
+          <span className="text-sm text-muted">{splitting ? (mode === "total" ? "Valor total da compra" : "Valor de cada parcela") : "Valor"}</span>
           <div className="mt-1 flex items-baseline gap-2 border-b-2 pb-1 transition-colors" style={{ borderColor: current.color }}>
             <span className="text-2xl font-bold text-muted">R$</span>
-            <MoneyInput name="amount" placeholder="0,00" required defaultValue={initial?.amount}
+            <MoneyInput name="amount" placeholder="0,00" required defaultValue={initial?.amount} onValueChange={setAmountText}
               className="w-full bg-transparent text-4xl font-extrabold outline-none" />
           </div>
         </label>
+
+        {canSplit && kind === "expense" && !editId && (
+          <div className="-mt-1 space-y-3">
+            <div className="flex gap-2" role="group" aria-label="Forma de pagamento">
+              {([[false, "À vista"], [true, "Parcelado"]] as const).map(([value, label]) => (
+                <button key={label} type="button" aria-pressed={split === value} onClick={() => setSplit(value)}
+                  className={`flex-1 rounded-full border py-2 font-semibold transition-colors ${split === value ? "border-primary bg-primary/15" : "border-line text-muted"}`}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            {splitting && (
+              <div className="nf-fade-in space-y-3.5 rounded-2xl bg-card p-4">
+                <label className="flex items-center justify-between gap-3">
+                  <span className="font-semibold">Em quantas vezes?</span>
+                  <select value={times} onChange={(e) => setTimes(Number(e.target.value))} aria-label="Número de parcelas"
+                    className="rounded-xl border border-line bg-bg px-3 py-2 font-bold">
+                    {Array.from({ length: MAX_INSTALLMENTS - MIN_INSTALLMENTS + 1 }, (_, i) => i + MIN_INSTALLMENTS).map((n) => (
+                      <option key={n} value={n}>{n}x</option>
+                    ))}
+                  </select>
+                </label>
+                <div>
+                  <p className="mb-1.5 text-sm text-muted">Você sabe:</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {([["total", "O valor total"], ["parcela", "O valor da parcela"]] as const).map(([value, label]) => (
+                      <button key={value} type="button" aria-pressed={mode === value} onClick={() => setMode(value)}
+                        className={`rounded-xl border py-2 text-sm font-semibold ${mode === value ? "border-primary bg-primary/15" : "border-line text-muted"}`}>
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-1.5 text-xs text-muted">Com juros? Escolha &ldquo;O valor da parcela&rdquo; e digite o que vem na fatura.</p>
+                </div>
+                <p className="rounded-xl bg-bg px-3.5 py-2.5 text-center" aria-live="polite">
+                  {!parts ? <span className="text-muted">Digite o valor acima</span>
+                    : mode === "total" ? <>{times}x de <b>{toBRL(parts[parts.length - 1])}</b>{parts[0] !== parts[parts.length - 1] && <span className="text-sm text-muted"> (a 1ª de {toBRL(parts[0])})</span>}</>
+                    : <>Total: <b>{toBRL(parts.reduce((a, b) => a + b, 0))}</b> <span className="text-sm text-muted">em {times}x</span></>}
+                </p>
+                <div>
+                  <p className="mb-1.5 text-sm text-muted">A 1ª parcela cai:</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {([[false, "Este mês"], [true, "Mês que vem"]] as const).map(([value, label]) => (
+                      <button key={label} type="button" aria-pressed={firstNext === value} onClick={() => setFirstNext(value)}
+                        className={`rounded-xl border py-2 text-sm font-semibold ${firstNext === value ? "border-primary bg-primary/15" : "border-line text-muted"}`}>
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         <fieldset>
           <legend className="mb-2 text-sm text-muted">Categoria</legend>
@@ -218,7 +300,7 @@ export function TransactionForm({ today, editId, initial: given, startKind, bill
             )}
 
             <fieldset>
-              <legend className="mb-2 text-sm text-muted">Data</legend>
+              <legend className="mb-2 text-sm text-muted">{splitting ? "Data da compra" : "Data"}</legend>
               <div className="flex gap-2">
                 {([["today", "Hoje"], ["yesterday", "Ontem"], ["other", "Outro dia"]] as const).map(([mode, label]) => (
                   <button key={mode} type="button" aria-pressed={dateMode === mode}
@@ -236,7 +318,7 @@ export function TransactionForm({ today, editId, initial: given, startKind, bill
               </div>
               {dateMode === "other" ? (
                 <input ref={dateInput} name="date" type="date" defaultValue={startDate === today || startDate === yesterday ? "" : startDate}
-                  max={today} required aria-label="Escolha a data"
+                  max={allowFuture ? undefined : today} required aria-label="Escolha a data"
                   className="mt-2 w-full rounded-2xl bg-card px-4 py-3 outline-none" />
               ) : (
                 <input type="hidden" name="date" value={dateMode === "today" ? today : yesterday} />
@@ -245,7 +327,7 @@ export function TransactionForm({ today, editId, initial: given, startKind, bill
           </>
         )}
 
-        {!editId && !isBill && (
+        {!editId && !isBill && !splitting && (
           <label className="flex cursor-pointer items-center gap-3 rounded-2xl bg-card p-4">
             <Repeat size={20} className="flex-none text-primary" />
             <span className="flex-1">
@@ -263,7 +345,7 @@ export function TransactionForm({ today, editId, initial: given, startKind, bill
         {state.ok && !celebrate && <p className="font-semibold text-income">{state.ok}</p>}
 
         <button disabled={pending} className="w-full rounded-2xl bg-primary py-4 text-lg font-bold text-white transition-transform active:scale-[0.98] disabled:opacity-60">
-          {pending ? "Salvando..." : editId ? "Salvar alterações" : current.button}
+          {pending ? "Salvando..." : editId ? "Salvar alterações" : splitting ? "Salvar compra parcelada" : current.button}
         </button>
       </form>
 
@@ -274,6 +356,14 @@ export function TransactionForm({ today, editId, initial: given, startKind, bill
         }))} />
       )}
       {isBill && bills.length > 0 && pushKey && <PushHint publicKey={pushKey} />}
+
+      {!editId && kind === "expense" && installments.length > 0 && (
+        <SavedList title="Suas compras parceladas" items={installments.map((p) => ({
+          key: p.group, category: p.category, name: p.name,
+          detail: `${p.paid} de ${p.total} pagas · faltam ${toBRL(p.remainingCents)}`,
+          remove: deleteInstallmentPurchase.bind(null, p.group, undefined), removeLabel: `Apagar a compra parcelada ${p.name}`,
+        }))} />
+      )}
 
       {!editId && !isBill && fixed.length > 0 && (
         <SavedList title={kind === "income" ? "Seus ganhos fixos" : "Seus gastos fixos"} items={fixed.map((r) => ({
@@ -303,7 +393,7 @@ export function TransactionForm({ today, editId, initial: given, startKind, bill
 /** Lista embaixo do formulário: contas a vencer ou gastos fixos, com a lixeira para apagar. */
 function SavedList({ title, items }: {
   title: string;
-  items: { key: number; category: string; name: string; detail: string; remove: () => Promise<void>; removeLabel: string }[];
+  items: { key: number | string; category: string; name: string; detail: string; remove: () => Promise<void>; removeLabel: string }[];
 }) {
   return (
     <section className="mt-8">

@@ -10,7 +10,8 @@ export async function GET() {
   if (!(await db.isMember(user.email))) return Response.json({ error: "Você precisa de um convite." }, { status: 403 });
 
   const start = new Date(Date.UTC(2000, 0, 1));
-  const end = new Date(todayInSaoPaulo().getTime() + 2 * 86_400_000);
+  // Até bem no futuro: entram também as parcelas que ainda vão cair
+  const end = new Date(Date.UTC(2100, 0, 1));
   const [transactions, entries] = await Promise.all([
     db.listTransactions(user.email, start, end),
     db.listGoalEntries(user.email, start, end),
