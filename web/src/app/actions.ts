@@ -7,9 +7,10 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { signIn, signOut } from "@/auth";
-import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from "@/lib/categories";
+import { categoryName, EXPENSE_CATEGORIES, INCOME_CATEGORIES } from "@/lib/categories";
 import * as db from "@/lib/db";
 import { isGoalIcon } from "@/lib/goals";
+import { installmentAmounts, installmentDates, installmentLabel, MAX_INSTALLMENTS, MIN_INSTALLMENTS } from "@/lib/installments";
 import { centsToInput, dayMonth, dueDateIn, firstDueDate, isoDate, parseBRL, shiftMonth, todayInSaoPaulo, toBRL } from "@/lib/money";
 import { MAX_PHRASE, PHRASE_DAILY_LIMIT, readPhrase } from "@/lib/quick-entry";
 import { currentMember, currentUser } from "@/lib/session";
@@ -45,7 +46,7 @@ export async function acceptInvite(_: FormState, form: FormData): Promise<FormSt
 }
 
 /** Lê e confere os campos do formulário de lançamento (o mesmo do Anotar e do Editar). */
-function readTransaction(form: FormData) {
+function readTransaction(form: FormData, allowFuture = false) {
   const kind: db.Kind = form.get("kind") === "income" ? "income" : "expense";
   const amountCents = parseBRL(String(form.get("amount") ?? ""));
   const category = String(form.get("category") ?? "");
@@ -57,7 +58,8 @@ function readTransaction(form: FormData) {
   if (amountCents > MAX_CENTS) return { error: "Valor alto demais. O máximo é R$ 1.000.000,00." };
   if (!allowed.includes(category)) return { error: "Escolha uma categoria." };
   const day = /^\d{4}-\d{2}-\d{2}$/.test(occurredOn) ? new Date(occurredOn + "T00:00:00Z") : null;
-  if (!day || isNaN(day.getTime()) || day > todayInSaoPaulo() || day.getUTCFullYear() < 2000) {
+  // Parcelas de meses que ainda não chegaram podem ter data no futuro
+  if (!day || isNaN(day.getTime()) || (!allowFuture && day > todayInSaoPaulo()) || day.getUTCFullYear() < 2000) {
     return { error: "Escolha uma data válida (não pode ser no futuro)." };
   }
   return { data: { kind, amountCents, category, description, occurredOn }, day };
@@ -67,6 +69,7 @@ export async function addTransaction(_: FormState, form: FormData): Promise<Form
   const member = await currentMember();
   const read = readTransaction(form);
   if (!("data" in read) || !read.data) return { error: read.error };
+  if (read.data.kind === "expense" && form.get("parcelado") === "on") return addInstallmentPurchase(member.email, read.data, read.day!, form);
   await db.addTransaction(member.email, read.data);
 
   // "Repetir todo mês": vira um gasto fixo, lançado sozinho no mesmo dia dos próximos meses
@@ -80,10 +83,54 @@ export async function addTransaction(_: FormState, form: FormData): Promise<Form
   return { ok: `${read.data.kind === "income" ? "Ganho" : "Gasto"} salvo` };
 }
 
+/**
+ * Compra parcelada: uma parcela em cada mês, a partir deste mês ou do próximo.
+ * O valor digitado é o total (o app divide) ou o de cada parcela (com juros, o que vem na fatura).
+ */
+async function addInstallmentPurchase(
+  owner: string, data: { category: string; description: string | null; amountCents: number }, purchase: Date, form: FormData,
+): Promise<FormState> {
+  if (!(await db.installmentsReady())) return { error: "As compras parceladas ainda não foram ativadas no banco." };
+  const times = Number(form.get("vezes"));
+  if (!Number.isInteger(times) || times < MIN_INSTALLMENTS || times > MAX_INSTALLMENTS) {
+    return { error: `Escolha em quantas vezes (de ${MIN_INSTALLMENTS} a ${MAX_INSTALLMENTS}).` };
+  }
+  const mode = form.get("modo") === "parcela" ? "parcela" : "total";
+  if (mode === "total" && data.amountCents < times) return { error: "O valor total é pequeno demais para tantas parcelas." };
+  const amounts = installmentAmounts(data.amountCents, times, mode);
+  const total = amounts.reduce((a, b) => a + b, 0);
+  if (total > MAX_CENTS) return { error: "Valor alto demais. O máximo é R$ 1.000.000,00 no total." };
+  const dates = installmentDates(purchase, times, form.get("primeira") !== "este");
+  const base = data.description ?? categoryName(data.category);
+  await db.addInstallments(owner, {
+    category: data.category,
+    amounts,
+    dates: dates.map(isoDate),
+    labels: amounts.map((_, i) => installmentLabel(base, i + 1, times)),
+  });
+  refresh();
+  const same = amounts.every((a) => a === amounts[amounts.length - 1]);
+  return {
+    ok: "Compra parcelada salva",
+    detail: `${times}x de ${toBRL(amounts[amounts.length - 1])}${same ? "" : " (1ª um pouco maior)"} · 1ª em ${MONTHS_SHORT[dates[0].getUTCMonth()]}`,
+  };
+}
+
+const MONTHS_SHORT = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+
+/** Apaga todas as parcelas de uma compra. */
+export async function deleteInstallmentPurchase(group: string, redirectTo?: string) {
+  const member = await currentMember();
+  if (!/^[0-9a-f-]{36}$/.test(group)) return;
+  await db.deleteInstallmentPurchase(member.email, group);
+  if (redirectTo === "/extrato") redirect("/extrato");
+  refresh();
+}
+
 export async function updateTransaction(id: number, _: FormState, form: FormData): Promise<FormState> {
   const member = await currentMember();
   if (!Number.isSafeInteger(id)) return { error: "Lançamento não encontrado." };
-  const read = readTransaction(form);
+  const read = readTransaction(form, (await db.installmentOf(member.email, id)) !== null);
   if (!("data" in read) || !read.data) return { error: read.error };
   await db.updateTransaction(member.email, id, read.data);
   redirect("/extrato");
