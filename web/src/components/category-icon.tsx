@@ -43,6 +43,7 @@ import {
   Wrench,
   type LucideIcon,
 } from "lucide-react";
+import { createElement } from "react";
 
 import { categoryColor, categoryName, CUSTOM_ICONS } from "@/lib/categories";
 
@@ -80,20 +81,18 @@ function iconOf(category: string): LucideIcon {
 }
 
 export function CategoryIcon({ category, size = 44 }: { category: string; size?: number }) {
-  const Icon = iconOf(category);
   const color = categoryColor(category);
   return (
     <span
       className="flex flex-none items-center justify-center rounded-full"
       style={{ width: size, height: size, background: `${color}26`, color }}
     >
-      <Icon size={size * 0.45} strokeWidth={2.2} />
+      {createElement(iconOf(category), { size: size * 0.45, strokeWidth: 2.2 })}
     </span>
   );
 }
 
 /** Versão pequena, sem círculo, para dentro das pílulas do Anotar */
 export function CategoryGlyph({ category }: { category: string }) {
-  const Icon = iconOf(category);
-  return <Icon size={16} strokeWidth={2.2} style={{ color: categoryColor(category) }} />;
+  return createElement(iconOf(category), { size: 16, strokeWidth: 2.2, style: { color: categoryColor(category) } });
 }

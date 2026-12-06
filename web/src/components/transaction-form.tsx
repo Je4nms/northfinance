@@ -1,14 +1,14 @@
 "use client";
 // Formulário de lançamento: o mesmo para Anotar (novo) e Editar (já existente)
-import { ArrowDown, ArrowUp, CalendarClock, CalendarDays, Check, ChevronDown, ChevronUp, Info, Repeat, Trash2, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarClock, CalendarDays, Check, ChevronDown, Info, LayoutGrid, Repeat, Trash2, type LucideIcon } from "lucide-react";
 import { useActionState, useEffect, useRef, useState } from "react";
 
 import { addBill, addTransaction, deleteBill, deleteInstallmentPurchase, deleteRecurring, rememberCategory, updateTransaction, type FormState, type PhraseFill } from "@/app/actions";
-import { CategoryGlyph, CategoryIcon } from "@/components/category-icon";
+import { CategoryIcon } from "@/components/category-icon";
 import { MoneyInput } from "@/components/money-input";
 import { PushHint } from "@/components/notifications";
 import { QuickEntry } from "@/components/quick-entry";
-import { CategoryEditor, NewCategoryChip } from "@/components/category-editor";
+import { CategoryPicker } from "@/components/category-picker";
 import { categoryName, EXPENSE_CATEGORIES, INCOME_CATEGORIES, OTHERS, type CustomCategory } from "@/lib/categories";
 import { haptic } from "@/lib/haptic";
 import { installmentAmounts, MAX_INSTALLMENTS, MIN_INSTALLMENTS } from "@/lib/installments";
@@ -38,19 +38,24 @@ export function TransactionForm({ today, editId, initial: given, startKind, bill
   canSplit?: boolean; // "Parcelado" (só no Anotar, depois do SQL das parcelas)
   allowFuture?: boolean; // editando uma parcela de um mês que ainda não chegou
   custom?: CustomCategory[]; // categorias que a pessoa criou
-  canCreate?: boolean; // mostra "+ Nova" (depois do SQL das categorias)
+  canCreate?: boolean; // "+ Nova" e "Editar" na janela de categorias (depois do SQL das categorias)
   quick?: { consented: boolean }; // "Escreva do seu jeito" (só no Anotar, quando a IA está ativada)
   pushKey?: string; // chave pública das notificações: mostra o convite "Ativar avisos" perto das contas
-  favorites?: string[]; // as 5 categorias de gasto que aparecem primeiro
+  favorites?: string[]; // as 5 categorias de gasto mais usadas (aparecem primeiro na janela)
 }) {
   // O que a IA preencheu a partir da frase. Trocar a "key" do formulário faz os campos voltarem com esses valores.
   const [filled, setFilled] = useState<Initial | null>(null);
   const [formKey, setFormKey] = useState(0);
   const initial = filled ?? given;
-  const [allCategories, setAllCategories] = useState(false);
-  // Ao recolher a lista, a categoria já escolhida continua aparecendo (e marcada)
-  const [kept, setKept] = useState<string | null>(null);
   const [kind, setKind] = useState<Kind>(initial?.kind ?? startKind ?? "expense");
+  // A categoria escolhida (um campo só; tocando nele abre a janela com todas)
+  const BILL_DEFAULT = "💡 Contas";
+  const [category, setCategory] = useState(initial?.category ?? (startKind === "bill" ? BILL_DEFAULT : ""));
+  const [picking, setPicking] = useState(false);
+  const latest = useRef(category);
+  useEffect(() => {
+    latest.current = category;
+  });
   // Data: "Hoje" e "Ontem" num toque; "Outro dia" abre o calendário do celular
   const yesterday = new Date(Date.parse(today + "T00:00:00Z") - 86_400_000).toISOString().slice(0, 10);
   const startDate = initial?.date ?? today;
@@ -60,9 +65,6 @@ export function TransactionForm({ today, editId, initial: given, startKind, bill
   const dateInput = useRef<HTMLInputElement>(null);
   const [celebrate, setCelebrate] = useState(false);
   const [remembered, setRemembered] = useState(false); // "Usei a mesma categoria da última vez"
-  const [creating, setCreating] = useState(false); // janela "Nova categoria"
-  // Categoria recém-criada esperando aparecer na lista para ser marcada
-  const toCheck = useRef<string | null>(null);
   const [created, setCreated] = useState<Record<"expense" | "income", string[]>>({ expense: [], income: [] });
   // Compra parcelada: em quantas vezes, se o valor digitado é o total ou o de cada parcela, e quando cai a 1ª
   const [split, setSplit] = useState(false);
@@ -73,6 +75,11 @@ export function TransactionForm({ today, editId, initial: given, startKind, bill
   const isBill = kind === "bill";
   const save = editId ? updateTransaction.bind(null, editId) : isBill ? addBill : addTransaction;
   const [state, action, pending] = useActionState<FormState, FormData>(async (prev, form) => {
+    // Sem categoria: abre a janela para escolher
+    if (!form.get("category")) {
+      setPicking(true);
+      return { error: "Escolha uma categoria." };
+    }
     const result = await save(prev, form);
     if (result.ok) {
       (document.getElementById("transaction-form") as HTMLFormElement)?.reset();
@@ -83,8 +90,7 @@ export function TransactionForm({ today, editId, initial: given, startKind, bill
       setFirstNext(true);
       setAmountText("");
       setDateMode("today");
-      setKept(null);
-      setAllCategories(false);
+      setCategory(isBill ? BILL_DEFAULT : "");
       haptic();
       setCelebrate(true);
     }
@@ -97,23 +103,23 @@ export function TransactionForm({ today, editId, initial: given, startKind, bill
     return () => clearTimeout(timer);
   }, [celebrate]);
 
-  // Gastos e contas: só as 5 principais (e a já escolhida, no Editar), com "Mais categorias" para as outras
-  // As do app, as que a pessoa criou (inclusive agora há pouco) e "Outros" sempre no fim
+  // As do app (sem "Outros", que a janela põe no fim) e as que a pessoa criou deste tipo
   const groupKind = kind === "income" ? "income" : "expense";
   const builtIn = (kind === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES).filter((c) => c !== OTHERS);
-  const mine = [...new Set([...custom.filter((c) => c.kind === groupKind).map((c) => c.category), ...created[groupKind]])];
-  const all = [...builtIn, ...mine, OTHERS];
-  const preselected = isBill ? "💡 Contas" : initial?.category;
-  // Na ordem de uso (a mais usada primeiro); a já escolhida entra no fim, se não estiver entre elas
-  const top = kind === "income" || !favorites
-    ? all
-    : [...new Set([...favorites, ...(preselected ? [preselected] : []), ...(kept ? [kept] : [])])];
-  const categories = allCategories ? all : top;
+  const mine = custom.filter((c) => c.kind === groupKind);
   const fixed = recurring.filter((r) => r.kind === kind);
   const kinds = editId ? KINDS.filter((k) => k.value !== "bill") : KINDS;
   const current = KINDS.find((k) => k.value === kind)!;
   const index = kinds.findIndex((k) => k.value === kind);
-  const choose = (k: Kind) => { setKind(k); setAllCategories(false); setKept(null); setRemembered(false); setSplit(false); };
+  const choose = (k: Kind) => {
+    // Gasto e A pagar usam as mesmas categorias; para Ganho, começa sem nenhuma
+    const sameGroup = (k === "income") === (kind === "income");
+    setKind(k);
+    if (k === "bill" && !category) setCategory(BILL_DEFAULT);
+    else if (!sameGroup) setCategory(k === "bill" ? BILL_DEFAULT : "");
+    setRemembered(false);
+    setSplit(false);
+  };
   const splitting = split && kind === "expense" && !editId;
   // Prévia: "10x de R$ 200,00" ou "Total: R$ 2.199,00"
   const typed = parseBRL(amountText);
@@ -124,44 +130,31 @@ export function TransactionForm({ today, editId, initial: given, startKind, bill
    * marca a que a pessoa usou da última vez com essa mesma descrição (ex.: "Uber" → Transporte).
    */
   async function remember(input: HTMLInputElement) {
-    const form = input.form;
-    const picked = () => form?.querySelector("input[name=category]:checked");
-    if (editId || isBill || !form || picked() || input.value.trim().length < 2) return;
-    const category = await rememberCategory(kind, input.value).catch(() => null);
-    if (!category || picked()) return; // a pessoa pode ter escolhido enquanto o app procurava
-    setKept(category); // aparece na lista mesmo se não for uma das 5 principais
-    setTimeout(() => {
-      if (!picked() && check(category)) setRemembered(true);
-    }, 0);
+    if (editId || isBill || latest.current || input.value.trim().length < 2) return;
+    const found = await rememberCategory(kind, input.value).catch(() => null);
+    if (!found || latest.current) return; // a pessoa pode ter escolhido enquanto o app procurava
+    setCategory(found);
+    setRemembered(true);
   }
 
-  /** Marca a categoria na lista (depois que ela aparece na tela). */
-  function check(category: string): boolean {
-    const form = document.getElementById("transaction-form") as HTMLFormElement | null;
-    const radio = [...(form?.querySelectorAll<HTMLInputElement>("input[name=category]") ?? [])].find((r) => r.value === category);
-    if (radio) radio.checked = true;
-    return Boolean(radio);
-  }
-
-  // Depois de cada desenho da tela, marca a categoria recém-criada (se ela já apareceu)
-  useEffect(() => {
-    if (toCheck.current && check(toCheck.current)) toCheck.current = null;
-  });
-
-  /** Criou uma categoria no "+ Nova": ela entra na lista e já fica marcada. */
-  function onCreated(category: string, k: "expense" | "income") {
-    setCreated((prev) => ({ ...prev, [k]: [...prev[k], category] }));
-    setKept(category);
-    setCreating(false);
+  /** Criou uma categoria no "+ Nova": ela já fica escolhida e a janela fecha. */
+  function onCreated(created: string) {
+    setCreated((prev) => ({ ...prev, [groupKind]: [...prev[groupKind], created] }));
+    setCategory(created);
     setRemembered(false);
-    toCheck.current = category; // marca assim que a lista nova estiver na tela
+    setPicking(false);
+  }
+
+  /** Renomeou ou apagou uma categoria da pessoa: se era a escolhida, o campo acompanha. */
+  function onChanged(from: string, to: string | null) {
+    setCreated((prev) => ({ expense: prev.expense.filter((c) => c !== from), income: prev.income.filter((c) => c !== from) }));
+    if (category === from) setCategory(to ?? "");
   }
 
   function applyFill(f: PhraseFill) {
     setFilled({ kind: f.kind, amount: f.amount, category: f.category, description: f.description, date: f.date });
     setKind(f.kind);
-    setAllCategories(false);
-    setKept(f.category); // a categoria escolhida aparece mesmo se não for uma das 5 principais
+    setCategory(f.category);
     setDateMode(f.date === today ? "today" : f.date === yesterday ? "yesterday" : "other");
     setAmountText(f.amount);
     setFormKey((k) => k + 1);
@@ -171,7 +164,10 @@ export function TransactionForm({ today, editId, initial: given, startKind, bill
     <>
       {quick && !editId && !isBill && <QuickEntry consented={quick.consented} onFill={applyFill} active={filled !== null} />}
 
-      <form key={formKey} id="transaction-form" action={action} className={`space-y-5 ${quick && !editId && !isBill ? "mt-4" : ""}`}>
+      <form key={formKey} id="transaction-form" action={action}
+        // Sem categoria: abre a janela antes de enviar (enviar limparia o que já foi digitado)
+        onSubmit={(e) => { if (!category) { e.preventDefault(); setPicking(true); } }}
+        className={`space-y-5 ${quick && !editId && !isBill ? "mt-4" : ""}`}>
         <input type="hidden" name="kind" value={kind} />
         {splitting && (
           <>
@@ -269,38 +265,25 @@ export function TransactionForm({ today, editId, initial: given, startKind, bill
           </div>
         )}
 
-        <fieldset>
-          <legend className="mb-2 text-sm text-muted">Categoria</legend>
-          <div className="flex flex-wrap gap-2" key={kind}>
-            {categories.map((c) => (
-              <label key={c} className="cursor-pointer">
-                <input type="radio" name="category" value={c} className="peer sr-only" required
-                  defaultChecked={isBill ? c === "💡 Contas" : initial?.category === c} />
-                <span className="flex items-center gap-2 rounded-full border border-line px-3.5 py-2 transition-colors peer-checked:border-primary peer-checked:bg-primary/15 peer-checked:font-semibold">
-                  <CategoryGlyph category={c} />
-                  {categoryName(c)}
-                </span>
-              </label>
-            ))}
-            {canCreate && <NewCategoryChip onClick={() => setCreating(true)} />}
-          </div>
-          {top.length < all.length && (
-            allCategories ? (
-              <button type="button" className="mt-2 flex items-center gap-1 text-sm font-semibold text-primary"
-                onClick={(e) => {
-                  const checked = e.currentTarget.form?.querySelector<HTMLInputElement>("input[name=category]:checked")?.value;
-                  setKept(checked ?? null);
-                  setAllCategories(false);
-                }}>
-                Menos categorias <ChevronUp size={16} />
-              </button>
+        <div>
+          <p className="mb-2 text-sm text-muted" id="categoria-label">Categoria</p>
+          <input type="hidden" name="category" value={category} />
+          {/* Um campo só: mostra a escolhida; tocando, abre a janela com todas */}
+          <button type="button" onClick={() => setPicking(true)} aria-labelledby="categoria-label categoria-valor"
+            className={`flex w-full items-center gap-3 rounded-2xl border-2 px-3.5 py-3 text-left transition-colors ${category ? "border-primary/60 bg-card" : "border-dashed border-line"}`}>
+            {category ? (
+              <CategoryIcon category={category} size={38} />
             ) : (
-              <button type="button" onClick={() => setAllCategories(true)} className="mt-2 flex items-center gap-1 text-sm font-semibold text-primary">
-                Mais categorias <ChevronDown size={16} />
-              </button>
-            )
-          )}
-        </fieldset>
+              <span className="flex h-[38px] w-[38px] flex-none items-center justify-center rounded-full bg-card text-muted"><LayoutGrid size={18} /></span>
+            )}
+            <span id="categoria-valor" className={`min-w-0 flex-1 truncate ${category ? "text-lg font-semibold" : "text-muted"}`}>
+              {category ? categoryName(category) : "Toque para escolher"}
+            </span>
+            <span className="flex flex-none items-center gap-1 text-sm font-semibold text-primary">
+              {category ? "Trocar" : "Escolher"} <ChevronDown size={16} />
+            </span>
+          </button>
+        </div>
 
         {isBill ? (
           <>
@@ -402,7 +385,12 @@ export function TransactionForm({ today, editId, initial: given, startKind, bill
         }))} />
       )}
 
-      {creating && <CategoryEditor kind={groupKind} onSaved={onCreated} onClose={() => setCreating(false)} />}
+      {picking && (
+        <CategoryPicker kind={groupKind} builtIn={builtIn} favorites={favorites} mine={mine} created={created[groupKind]}
+          total={new Set([...custom.map((c) => c.category), ...created.expense, ...created.income]).size} selected={category} canCreate={canCreate}
+          onPick={(c) => { setCategory(c); setRemembered(false); setPicking(false); }}
+          onCreated={onCreated} onChanged={onChanged} onClose={() => setPicking(false)} />
+      )}
 
       {/* Confirmação animada: um ✓ verde que aparece e some */}
       {celebrate && (
