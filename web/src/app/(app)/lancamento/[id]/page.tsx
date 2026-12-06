@@ -32,9 +32,11 @@ async function Edit({ params }: { params: PageProps<"/lancamento/[id]">["params"
   const t = Number.isSafeInteger(id) ? await db.getTransaction(member.email, id) : null;
   if (!t) notFound();
   const today = todayInSaoPaulo();
-  const [mostUsed, installment] = await Promise.all([
+  const [mostUsed, installment, custom, canCreate] = await Promise.all([
     db.topExpenseCategories(member.email, shiftMonth(today, -3)),
     db.installmentOf(member.email, t.id),
+    db.listCustomCategories(member.email),
+    db.customCategoriesReady(),
   ]);
 
   return (
@@ -43,6 +45,8 @@ async function Edit({ params }: { params: PageProps<"/lancamento/[id]">["params"
         today={isoDate(today)}
         editId={t.id}
         allowFuture={installment !== null}
+        custom={custom}
+        canCreate={canCreate}
         favorites={favoriteExpenseCategories(mostUsed)}
         initial={{
           kind: t.kind,

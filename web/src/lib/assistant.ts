@@ -21,7 +21,8 @@ const period = {
   end_date: { type: "string", description: "Último dia do período (incluído), no formato AAAA-MM-DD" },
 } as const;
 
-const TOOLS: Anthropic.Beta.BetaTool[] = [
+/** As ferramentas, com a lista de categorias da pessoa (as do app e as que ela criou). */
+const buildTools = (categories: string[]): Anthropic.Beta.BetaTool[] => [
   {
     name: "totais_do_periodo",
     description:
@@ -46,7 +47,7 @@ const TOOLS: Anthropic.Beta.BetaTool[] = [
       properties: {
         ...period,
         texto: { type: "string", description: "Parte da descrição, sem diferenciar maiúsculas. Opcional." },
-        categoria: { type: "string", enum: ALL_CATEGORIES.map(categoryName), description: "Opcional." },
+        categoria: { type: "string", enum: categories.map(categoryName), description: "Opcional." },
         tipo: { type: "string", enum: ["gasto", "ganho"], description: "Opcional." },
       },
       required: ["start_date", "end_date"],
@@ -67,7 +68,7 @@ function readPeriod(input: unknown): { start: Date; end: Date } | string {
   return { start, end: new Date(last.getTime() + DAY) };
 }
 
-async function runTool(email: string, name: string, input: unknown): Promise<{ content: string; isError?: boolean }> {
+async function runTool(email: string, name: string, input: unknown, categories: string[]): Promise<{ content: string; isError?: boolean }> {
   const p = readPeriod(input);
   if (typeof p === "string") return { content: p, isError: true };
 
@@ -91,7 +92,7 @@ async function runTool(email: string, name: string, input: unknown): Promise<{ c
   if (name === "buscar_lancamentos") {
     const i = input as { texto?: unknown; categoria?: unknown; tipo?: unknown };
     const text = typeof i.texto === "string" ? i.texto.trim().slice(0, 50) : undefined;
-    const category = typeof i.categoria === "string" ? ALL_CATEGORIES.find((c) => categoryName(c) === i.categoria) : undefined;
+    const category = typeof i.categoria === "string" ? categories.find((c) => categoryName(c) === i.categoria) : undefined;
     if (typeof i.categoria === "string" && !category) return { content: "Categoria desconhecida.", isError: true };
     const kind = i.tipo === "gasto" ? "expense" : i.tipo === "ganho" ? "income" : undefined;
     const found = await db.searchTransactions(email, { start: p.start, end: p.end, text, category, kind, limit: 30 });
@@ -118,7 +119,7 @@ async function runTool(email: string, name: string, input: unknown): Promise<{ c
 // No fim da resposta a IA escreve as sugestões depois desta marca; o app tira ela do texto
 const SUGGESTIONS = "<<sugestoes>>";
 
-function systemPrompt(today: Date): string {
+function systemPrompt(today: Date, categories: string[]): string {
   const weekday = today.toLocaleDateString("pt-BR", { weekday: "long", timeZone: "UTC" });
   return `Você é o assistente do NorthFinance, um app de finanças pessoais simples. A pessoa anota os ganhos e gastos dela no app e te pergunta sobre eles.
 
@@ -131,7 +132,7 @@ Como responder:
 - Use sempre as ferramentas para conseguir os números. Nunca invente valores, datas ou lançamentos.
 - Se a ferramenta não encontrar nada, diga com clareza que não encontrou (ex.: "Não achei nenhum gasto com viagem em outubro.").
 - O dinheiro anotado nas Metas não é gasto: é dinheiro que a pessoa guardou no banco dela.
-- Categorias do app: ${ALL_CATEGORIES.map(categoryName).join(", ")}.
+- Categorias da pessoa: ${categories.map(categoryName).join(", ")}.
 
 Limites:
 - Você só consulta. Não consegue criar, editar nem apagar lançamentos; se pedirem, explique que isso é feito pelo próprio app (aba Anotar ou Extrato).
@@ -202,6 +203,9 @@ function suggestionFilter(onText: (text: string) => void) {
  */
 export async function answer(email: string, today: Date, history: ChatTurn[], emit: (event: ChatEvent) => void): Promise<void> {
   const client = new Anthropic();
+  // As categorias do app e as que a pessoa criou (ex.: "Academia")
+  const categories = [...ALL_CATEGORIES, ...(await db.listCustomCategories(email)).map((c) => c.category)];
+  const tools = buildTools(categories);
   const messages: Anthropic.Beta.BetaMessageParam[] = history.map((t) => ({ role: t.role, content: t.text }));
   let wroteText = false;
   let jsonRetries = 0;
@@ -216,8 +220,8 @@ export async function answer(email: string, today: Date, history: ChatTurn[], em
       fallbacks: "default",
       output_config: { effort: "low" }, // conversa curta: menos raciocínio, mais rápido e mais barato
       cache_control: { type: "ephemeral" },
-      system: systemPrompt(today),
-      tools: TOOLS,
+      system: systemPrompt(today, categories),
+      tools,
       messages,
     });
     stream.on("text", (delta) => filter.push(delta));
@@ -252,7 +256,7 @@ export async function answer(email: string, today: Date, history: ChatTurn[], em
     messages.push({ role: "assistant", content: message.content });
     const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
     for (const use of toolUses) {
-      const result = await runTool(email, use.name, use.input);
+      const result = await runTool(email, use.name, use.input, categories);
       results.push({ type: "tool_result", tool_use_id: use.id, content: result.content, ...(result.isError ? { is_error: true } : {}) });
     }
     messages.push({ role: "user", content: results });

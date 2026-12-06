@@ -12,7 +12,8 @@ import * as db from "@/lib/db";
 import { pushConfigured } from "@/lib/push";
 import { currentMember } from "@/lib/session";
 
-const APP_URL = process.env.APP_URL ?? "https://northfinancebr.streamlit.app/?embed=true";
+// Endereço do app no convite (na Vercel dá para trocar pela variável APP_URL)
+const APP_URL = process.env.APP_URL || "https://northfinance.vercel.app";
 
 export default function Page({ searchParams }: PageProps<"/menu">) {
   return (

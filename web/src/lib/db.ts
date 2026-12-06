@@ -3,6 +3,8 @@
 // ainda é a versão 1 (northfinance/db.py), então aqui só lemos e escrevemos.
 import postgres from "postgres";
 
+import { customCategory, EXPENSE_CATEGORIES, INCOME_CATEGORIES, OTHERS, type CustomCategory } from "@/lib/categories";
+
 const url = process.env.DATABASE_URL!;
 const sql = postgres(url, { ssl: url.includes("neon.tech") ? "require" : false });
 
@@ -91,7 +93,7 @@ export async function deleteAccountNow(email: string): Promise<void> {
   const tables: [string, string][] = [
     ["goal_entries", "owner"], ["goals", "owner"], ["transactions", "owner"], ["recurring_transactions", "owner"],
     ["bills", "owner"], ["push_subscriptions", "owner"], ["notification_settings", "owner"], ["ai_usage", "owner"],
-    ["ai_phrases", "owner"], ["feedback", "email"], ["invite_attempts", "email"], ["members", "email"],
+    ["ai_phrases", "owner"], ["custom_categories", "owner"], ["feedback", "email"], ["invite_attempts", "email"], ["members", "email"],
   ];
   // Só as tabelas que existem neste banco (algumas são criadas por SQLs opcionais)
   const existing = new Set(
@@ -178,6 +180,66 @@ export async function addTransaction(
     INSERT INTO transactions (owner, kind, amount_cents, category, description, occurred_on)
     VALUES (${owner}, ${t.kind}, ${t.amountCents}, ${t.category}, ${t.description}, ${t.occurredOn})
   `;
+}
+
+// --- Categorias personalizadas (tabela criada por web/sql/categorias.sql) ---
+
+export async function customCategoriesReady(): Promise<boolean> {
+  const [{ ok }] = await sql`SELECT to_regclass('custom_categories') IS NOT NULL AS ok`;
+  return ok;
+}
+
+export async function listCustomCategories(owner: string): Promise<CustomCategory[]> {
+  if (!(await customCategoriesReady())) return [];
+  const rows = await sql`SELECT id, kind, name, icon FROM custom_categories WHERE owner = ${owner} ORDER BY lower(name)`;
+  return rows.map((r) => ({ id: r.id, kind: r.kind, name: r.name, icon: r.icon, category: customCategory(r.icon, r.name) }));
+}
+
+/** As categorias que a pessoa pode usar: as do app (com "Outros" no fim) e as que ela criou. */
+export async function allowedCategories(owner: string, kind: Kind): Promise<string[]> {
+  const builtIn = kind === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+  const mine = (await listCustomCategories(owner)).filter((c) => c.kind === kind).map((c) => c.category);
+  return [...builtIn.filter((c) => c !== OTHERS), ...mine, OTHERS];
+}
+
+export async function addCustomCategory(owner: string, c: { kind: Kind; name: string; icon: string }): Promise<void> {
+  await sql`INSERT INTO custom_categories (owner, kind, name, icon) VALUES (${owner}, ${c.kind}, ${c.name}, ${c.icon})`;
+}
+
+/**
+ * Renomeia ou troca o ícone. Os lançamentos, gastos fixos e contas que usavam a categoria mudam junto
+ * (tudo numa transação só).
+ */
+export async function updateCustomCategory(owner: string, id: number, c: { name: string; icon: string }): Promise<boolean> {
+  const [old] = await sql`SELECT kind, name, icon FROM custom_categories WHERE id = ${id} AND owner = ${owner}`;
+  if (!old) return false;
+  const from = customCategory(old.icon, old.name), to = customCategory(c.icon, c.name);
+  await sql.begin(async (tx) => {
+    await tx`UPDATE custom_categories SET name = ${c.name}, icon = ${c.icon} WHERE id = ${id} AND owner = ${owner}`;
+    await moveCategory(tx, owner, from, to);
+  });
+  return true;
+}
+
+/** Apaga a categoria. O que estava nela vai para "Outros": nenhum lançamento se perde. */
+export async function deleteCustomCategory(owner: string, id: number): Promise<void> {
+  const [old] = await sql`SELECT name, icon FROM custom_categories WHERE id = ${id} AND owner = ${owner}`;
+  if (!old) return;
+  await sql.begin(async (tx) => {
+    await tx`DELETE FROM custom_categories WHERE id = ${id} AND owner = ${owner}`;
+    await moveCategory(tx, owner, customCategory(old.icon, old.name), OTHERS);
+  });
+}
+
+/** Troca a categoria em todos os lugares onde ela aparece (só as tabelas que existem neste banco). */
+async function moveCategory(tx: postgres.TransactionSql, owner: string, from: string, to: string): Promise<void> {
+  if (from === to) return;
+  await tx`UPDATE transactions SET category = ${to} WHERE owner = ${owner} AND category = ${from}`;
+  const [{ recurring, bills }] = await tx`
+    SELECT to_regclass('recurring_transactions') IS NOT NULL AS recurring, to_regclass('bills') IS NOT NULL AS bills
+  `;
+  if (recurring) await tx`UPDATE recurring_transactions SET category = ${to} WHERE owner = ${owner} AND category = ${from}`;
+  if (bills) await tx`UPDATE bills SET category = ${to} WHERE owner = ${owner} AND category = ${from}`;
 }
 
 // --- Compras parceladas (colunas criadas por web/sql/parcelas.sql) ---
