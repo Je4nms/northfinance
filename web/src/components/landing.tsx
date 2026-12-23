@@ -144,6 +144,11 @@ export function Landing() {
         ))}
       </section>
 
+      <Link className="lp-sim" href="/simulador">
+        <span><b>Quanto dá pra juntar?</b><small>Simule em 10 segundos</small></span>
+        <span aria-hidden="true">→</span>
+      </Link>
+
       <section className="lp-final">
         <h3>Comece hoje.<br /><span className="lp-grad">Simples assim.</span></h3>
         <p>Entre com sua conta Google. O acesso é por convite: peça o seu a quem já usa.</p>

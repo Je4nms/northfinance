@@ -15,8 +15,12 @@ import { centsToInput, dayMonth, dueDateIn, firstDueDate, isoDate, parseBRL, shi
 import { MAX_PHRASE, PHRASE_DAILY_LIMIT, readPhrase } from "@/lib/quick-entry";
 import { currentMember, currentUser } from "@/lib/session";
 
-export async function enter() {
-  await signIn("google", { redirectTo: "/" });
+// Para onde ir depois de entrar (ex.: o simulador manda para as Metas). Só destinos conhecidos.
+const AFTER_LOGIN: Record<string, string> = { metas: "/metas" };
+
+export async function enter(form?: FormData) {
+  const after = AFTER_LOGIN[String(form?.get("depois") ?? "")];
+  await signIn("google", { redirectTo: after ?? "/" });
 }
 
 export async function leave() {
