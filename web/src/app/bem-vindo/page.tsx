@@ -1,0 +1,30 @@
+// Apresentação do NorthFinance para quem ainda não entrou. Quem já está logado vai direto para o app.
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { Suspense } from "react";
+
+import { Landing } from "@/components/landing";
+import { currentUser } from "@/lib/session";
+
+import "./landing.css";
+
+export const metadata: Metadata = {
+  title: "NorthFinance · Seu dinheiro, com direção",
+  description: "Anote em segundos, veja para onde vai cada real e chegue nas suas metas.",
+};
+
+export default function Page() {
+  return (
+    <>
+      <Suspense>
+        <AlreadyIn />
+      </Suspense>
+      <Landing />
+    </>
+  );
+}
+
+async function AlreadyIn() {
+  if (await currentUser()) redirect("/");
+  return null;
+}

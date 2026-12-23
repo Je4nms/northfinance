@@ -16,6 +16,7 @@
     "postgres": "3.4.9",
     "react": "19.3.0",
     "react-dom": "19.3.0",
+    "three": "0.170.0",
     "web-push": "^4.0.0"
   },
   "devDependencies": {
@@ -23,6 +24,7 @@
     "@types/node": "^26",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/three": "0.170.0",
     "@types/web-push": "^3.6.4",
     "eslint": "^10",
     "eslint-config-next": "16.4.6",
