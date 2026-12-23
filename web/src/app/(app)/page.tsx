@@ -10,6 +10,7 @@ import { MoneyInput } from "@/components/money-input";
 import { BillsSheet, type SheetBill } from "@/components/bills-sheet";
 import { SavingsSheet } from "@/components/savings-sheet";
 import { CategoryIcon } from "@/components/category-icon";
+import { ChristmasHero } from "@/components/christmas";
 import { DailyChart } from "@/components/daily-chart";
 import { LoadingLogo } from "@/components/loading-logo";
 import { PushOffer } from "@/components/notifications";
@@ -20,6 +21,7 @@ import * as db from "@/lib/db";
 import { centsToInput, dueLabel, greeting, isoDate, monthName, monthParam, monthRange, parseMonth, shiftMonth, todayInSaoPaulo, toBRL } from "@/lib/money";
 import { pushConfigured } from "@/lib/push";
 import { blackFridayOf } from "@/lib/black-friday";
+import { christmasOf } from "@/lib/christmas";
 import { savingsFor } from "@/lib/savings";
 import { currentMember } from "@/lib/session";
 
@@ -75,12 +77,11 @@ async function Home({ searchParams }: { searchParams: PageProps<"/">["searchPara
   // O que foi guardado nas Metas não é gasto, mas também não está mais livre
   const balance = totals.income - totals.expense - saved;
 
-  return (
-    <div className="nf-fade-in space-y-5">
-      <Tour autoStart={params.tour === "1"} />
-      {pushConfigured() && (await db.notificationsReady()) && <PushOffer publicKey={process.env.VAPID_PUBLIC_KEY!} />}
-      {/* Topo: foto, saudação e o olho que esconde os valores */}
-      <header className="flex items-center gap-3.5">
+  // Natal (1/12 a 6/01): o topo fica dentro da capa verde
+  const christmas = isCurrentMonth ? christmasOf(today) : null;
+  // Topo: foto, saudação e o olho que esconde os valores
+  const top = (
+    <header className="flex items-center gap-3.5">
         {member.image ? (
           <img src={member.image} alt="" referrerPolicy="no-referrer" className="h-13 w-13 rounded-full object-cover ring-3 ring-white/15" />
         ) : (
@@ -98,6 +99,13 @@ async function Home({ searchParams }: { searchParams: PageProps<"/">["searchPara
           </button>
         </form>
       </header>
+  );
+
+  return (
+    <div className="nf-fade-in space-y-5">
+      <Tour autoStart={params.tour === "1"} />
+      {pushConfigured() && (await db.notificationsReady()) && <PushOffer publicKey={process.env.VAPID_PUBLIC_KEY!} />}
+      {christmas ? <ChristmasHero message={christmas}>{top}</ChristmasHero> : top}
 
       {askEnjoying && (
         <section className="rounded-3xl border border-line bg-card/70 p-4 backdrop-blur">
@@ -148,7 +156,7 @@ async function Home({ searchParams }: { searchParams: PageProps<"/">["searchPara
             <Comparison spent={totals.expense} previous={previousSpent} previousMonth={previous} hide={hide} partial={isCurrentMonth} />
           )}
 
-          {isCurrentMonth && !hide && <Goal spent={totals.expense} goal={goal} today={today} />}
+          {isCurrentMonth && !hide && <div id="limite" className="scroll-mt-6"><Goal spent={totals.expense} goal={goal} today={today} /></div>}
 
           {totals.expense > 0 && <DailyChart byDay={byDay} month={month} today={today} fmt={fmt} />}
 

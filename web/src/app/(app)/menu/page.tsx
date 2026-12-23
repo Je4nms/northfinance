@@ -1,14 +1,17 @@
 // Menu no estilo "perfil": foto, nome e as opções em blocos
-import { Bell, ChevronRight, Compass, Download, Info, LogOut, MessageSquare, UserPlus } from "lucide-react";
+import { Bell, ChevronRight, Gift, Compass, Download, Info, LogOut, MessageSquare, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 
 import { leave } from "@/app/actions";
 import { LoadingLogo } from "@/components/loading-logo";
 import { DeleteAccountButton } from "@/components/delete-account";
+import { ChristmasToggle } from "@/components/christmas";
 import { CopyButton, FeedbackForm } from "@/components/menu-client";
 import { NotificationsPanel } from "@/components/notifications";
+import { christmasOf } from "@/lib/christmas";
 import * as db from "@/lib/db";
+import { todayInSaoPaulo } from "@/lib/money";
 import { pushConfigured } from "@/lib/push";
 import { currentMember } from "@/lib/session";
 
@@ -87,6 +90,13 @@ async function Menu({ searchParams }: { searchParams: PageProps<"/menu">["search
         <h2 className="flex items-center gap-2 font-bold"><MessageSquare size={18} className="text-primary" /> Enviar sugestão</h2>
         <FeedbackForm />
       </section>
+
+      {christmasOf(todayInSaoPaulo()) && (
+        <section className={card}>
+          <h2 className="flex items-center gap-2 font-bold"><Gift size={18} className="text-primary" /> Tema de Natal</h2>
+          <ChristmasToggle />
+        </section>
+      )}
 
       <section className={card}>
         <h2 className="flex items-center gap-2 font-bold"><Info size={18} className="text-primary" /> Sobre o NorthFinance</h2>
