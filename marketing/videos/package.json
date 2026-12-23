@@ -1,0 +1,24 @@
+{
+  "name": "northfinance-videos",
+  "private": true,
+  "description": "Vídeos de divulgação do NorthFinance feitos com Remotion",
+  "scripts": {
+    "studio": "remotion studio",
+    "render:stories": "remotion render Stories out/stories_metas.mp4",
+    "render:reels": "remotion render Reels out/reels_meta_3d.mp4",
+    "trilha": "node scripts/trilha.mjs 20"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.551",
+    "@remotion/google-fonts": "4.0.551",
+    "@types/three": "^0.170.0",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "remotion": "4.0.551",
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "@types/react": "19.1.8",
+    "typescript": "5.8.3"
+  }
+}
