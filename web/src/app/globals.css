@@ -308,3 +308,234 @@ html[data-bf] .nf-aurora::before {
 @media (prefers-reduced-motion: reduce) {
   .nf-listen { animation: none; opacity: 0.25; }
 }
+
+/* Natal (1/12 a 6/01): capa verde no topo do Início. Liga pela data no script do <head>; o Menu desliga.
+   Sem html[data-xmas], a capa some e o topo fica como sempre. */
+.xm-fx {
+  display: none;
+}
+html[data-xmas] .xm-fx {
+  display: block;
+}
+html[data-xmas] .nf-glow:has(.xm-hero)::before {
+  display: none;
+}
+html[data-xmas] .xm-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: #fff;
+  margin-top: calc(-1 * max(1.25rem, calc(env(safe-area-inset-top) + 1rem)));
+  margin-inline: -1rem;
+  padding: calc(env(safe-area-inset-top) + 84px) 1rem 52px;
+  background: radial-gradient(140% 90% at 85% 0%, #17734b 0%, #0c4630 38%, #072a1d 100%);
+}
+@media (min-width: 768px) {
+  html[data-xmas] .xm-hero {
+    border-radius: 0 0 2rem 2rem;
+  }
+}
+html[data-xmas] .xm-content {
+  position: relative;
+  z-index: 3;
+}
+html[data-xmas] .xm-hero header button {
+  background: rgb(255 255 255 / 0.1);
+  border-color: rgb(255 255 255 / 0.18);
+}
+html[data-xmas] .xm-hero header > :first-child {
+  box-shadow: 0 0 0 2.5px #0c4630, 0 0 0 4.5px #e2b54a;
+}
+.xm-bokeh,
+.xm-snow {
+  position: absolute;
+  border-radius: 999px;
+  pointer-events: none;
+}
+
+.xm-snow {
+  background: #fff;
+  animation: xm-fall linear infinite;
+}
+@keyframes xm-fall {
+  from { transform: translate3d(0, -40px, 0); }
+  to { transform: translate3d(14px, 420px, 0); }
+}
+.xm-orn {
+  position: absolute;
+  left: 0;
+  top: env(safe-area-inset-top);
+  width: 100%;
+  height: 96px;
+  z-index: 2;
+  pointer-events: none;
+}
+html[data-xmas] .xm-star {
+  position: absolute;
+  left: 38px;
+  top: -6px;
+  width: 20px;
+  height: 20px;
+}
+.xm-msg {
+  position: relative;
+  margin-top: 20px;
+}
+.xm-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #f0cd6a;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: rgb(226 181 74 / 0.12);
+  box-shadow: inset 0 0 0 1px rgb(226 181 74 / 0.35);
+}
+.xm-text {
+  font-size: 1.25rem;
+  line-height: 1.3;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin-top: 14px;
+  max-width: 88%;
+}
+.xm-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 11px 18px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #f3d27a, #d9a93c);
+  color: #1a1405;
+  font-weight: 700;
+  box-shadow: 0 8px 20px -8px rgb(226 181 74 / 0.7);
+}
+.xm-x {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(255 255 255 / 0.1);
+  color: rgb(255 255 255 / 0.75);
+}
+.xm-drift {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  width: 100%;
+  height: 60px;
+  pointer-events: none;
+}
+.xm-drift-back {
+  z-index: 0;
+  fill: rgb(255 255 255 / 0.22);
+}
+.xm-drift-front {
+  z-index: 2;
+  fill: var(--bg);
+}
+@media (prefers-color-scheme: dark) {
+  .xm-drift-back {
+    fill: rgb(255 255 255 / 0.07);
+  }
+}
+html[data-xmas] .xm-gifts {
+  position: absolute;
+  right: 12px;
+  bottom: 14px;
+  width: 132px;
+  height: 66px;
+  z-index: 1;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.xm-gifts > svg:first-child {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.xm-lid {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: xm-lid 1.6s ease-in-out both;
+}
+@keyframes xm-lid {
+  0% { transform: translateY(0) rotate(0); }
+  18% { transform: translateY(-18px) rotate(-18deg); }
+  45% { transform: translateY(-12px) rotate(-10deg); }
+  75% { transform: translateY(0) rotate(0); }
+  84% { transform: translateY(-3px) rotate(-2deg); }
+  100% { transform: translateY(0) rotate(0); }
+}
+.xm-glint {
+  position: absolute;
+  left: 56px;
+  top: -10px;
+  width: 14px;
+  height: 14px;
+  opacity: 0;
+  animation: xm-glint 1.2s ease-in-out 1s 2;
+}
+@keyframes xm-glint {
+  0%, 100% { opacity: 0; transform: scale(0.3) rotate(0); }
+  50% { opacity: 1; transform: scale(1) rotate(90deg); }
+}
+.xm-burst {
+  position: absolute;
+  left: 52px;
+  top: 4px;
+}
+.xm-burst i {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #f3d27a;
+  box-shadow: 0 0 6px #f0cd6a;
+  opacity: 0;
+  animation: xm-burst 0.9s ease-out 0.1s both;
+}
+@keyframes xm-burst {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.6); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.3); }
+}
+/* No resto do app: contorno dourado nos cartões e a aba ativa da barra em verde e dourado */
+html[data-xmas] main .rounded-3xl {
+  box-shadow: inset 0 0 0 1px rgb(201 161 74 / 0.35);
+}
+html[data-xmas] nav span[class*="bg-primary/15"] {
+  background: #0c4630;
+  color: #f0cd6a;
+  box-shadow: inset 0 0 0 1px rgb(226 181 74 / 0.45);
+}
+html[data-xmas] nav a:has(span[class*="bg-primary/15"]) {
+  color: #0c4630;
+}
+@media (prefers-color-scheme: dark) {
+  html[data-xmas] main .rounded-3xl {
+    box-shadow: inset 0 0 0 1px rgb(226 181 74 / 0.22);
+  }
+  html[data-xmas] nav a:has(span[class*="bg-primary/15"]) {
+    color: #f0cd6a;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xm-snow,
+  .xm-glint,
+  .xm-lid,
+  .xm-burst i {
+    animation: none;
+  }
+}
