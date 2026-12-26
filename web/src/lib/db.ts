@@ -336,13 +336,13 @@ export async function monthTotals(owner: string, start: Date, end: Date): Promis
 
 export async function expensesByCategory(owner: string, start: Date, end: Date) {
   const rows = await sql`
-    SELECT category, SUM(amount_cents)::int AS total
+    SELECT category, SUM(amount_cents)::int AS total, COUNT(*)::int AS count
     FROM transactions
     WHERE owner = ${owner} AND kind = 'expense' AND occurred_on >= ${start} AND occurred_on < ${end}
     GROUP BY category
     ORDER BY total DESC
   `;
-  return rows.map((r) => ({ category: r.category as string, totalCents: r.total as number }));
+  return rows.map((r) => ({ category: r.category as string, totalCents: r.total as number, count: r.count as number }));
 }
 
 // --- Meta do mês ---

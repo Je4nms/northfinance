@@ -1,15 +1,17 @@
 // Extrato: por mês (com as setas) ou por datas escolhidas, com filtro de ganhos e gastos.
 // Tudo fica no endereço (ex.: /extrato?de=2026-09-28&ate=2026-09-28&tipo=expense),
-// então dá para voltar, atualizar a página ou mandar o link.
+// então dá para voltar, atualizar a página ou mandar o link. ?categoria= mostra só uma categoria.
 import { cookies } from "next/headers";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 
 import { Assistant } from "@/components/assistant";
 import { Brand } from "@/components/brand";
+import { CategoryIcon } from "@/components/category-icon";
 import { LoadingLogo } from "@/components/loading-logo";
 import { TransactionList } from "@/components/transaction-list";
+import { categoryName } from "@/lib/categories";
 import * as db from "@/lib/db";
 import { isoDate, monthName, monthParam, monthRange, parseMonth, shiftMonth, todayInSaoPaulo, toBRL } from "@/lib/money";
 import { AI_DAILY_LIMIT } from "@/lib/assistant";
@@ -52,6 +54,8 @@ async function Statement({ searchParams }: { searchParams: Promise<Params> }) {
 
   const byDates = params.periodo === "datas";
   const kind = params.tipo === "income" || params.tipo === "expense" ? params.tipo : null;
+  // Vindo do gráfico do Início: só os lançamentos de uma categoria
+  const category = typeof params.categoria === "string" && params.categoria ? params.categoria : null;
 
   let start: Date, end: Date, month: Date | null = null;
   if (byDates) {
@@ -65,8 +69,9 @@ async function Statement({ searchParams }: { searchParams: Promise<Params> }) {
 
   let transactions = await db.listTransactions(member.email, start, end);
   if (kind) transactions = transactions.filter((t) => t.kind === kind);
+  if (category) transactions = transactions.filter((t) => t.category === category);
   // O dinheiro anotado nas Metas aparece em "Todos" (não é ganho nem gasto) e sai do saldo do período
-  const saved = kind ? [] : await db.listGoalEntries(member.email, start, end);
+  const saved = kind || category ? [] : await db.listGoalEntries(member.email, start, end);
   const total =
     transactions.reduce((sum, t) => sum + (t.kind === "income" ? t.amountCents : -t.amountCents), 0) -
     saved.reduce((sum, e) => sum + e.amountCents, 0);
@@ -108,6 +113,14 @@ async function Statement({ searchParams }: { searchParams: Promise<Params> }) {
             <Link href={link(params, { mes: monthParam(shiftMonth(month!, 1)) })} aria-label="Próximo mês" className="rounded-full p-1.5 text-muted hover:bg-card"><ChevronRight size={20} /></Link>
           )}
         </nav>
+      )}
+
+      {category && (
+        <Link href={link(params, { categoria: undefined })} className="inline-flex items-center gap-2 rounded-full bg-card py-1.5 pr-3 pl-1.5 text-sm font-semibold">
+          <CategoryIcon category={category} size={26} />
+          {categoryName(category)}
+          <X size={16} className="text-muted" aria-label="Tirar filtro" />
+        </Link>
       )}
 
       <div className="flex gap-2">
