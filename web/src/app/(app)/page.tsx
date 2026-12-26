@@ -9,8 +9,8 @@ import { AnimatedNumber } from "@/components/animated-number";
 import { MoneyInput } from "@/components/money-input";
 import { BillsSheet, type SheetBill } from "@/components/bills-sheet";
 import { SavingsSheet } from "@/components/savings-sheet";
-import { CategoryIcon } from "@/components/category-icon";
 import { ChristmasHero } from "@/components/christmas";
+import { CategoryChart } from "@/components/category-chart";
 import { DailyChart } from "@/components/daily-chart";
 import { LoadingLogo } from "@/components/loading-logo";
 import { PushOffer } from "@/components/notifications";
@@ -56,7 +56,7 @@ async function Home({ searchParams }: { searchParams: PageProps<"/">["searchPara
   ));
 
 
-  const [totals, byCategory, recent, goal, askEnjoying, byDay, previousSpent, bills, savings, saved] = await Promise.all([
+  const [totals, byCategory, recent, goal, askEnjoying, byDay, previousSpent, bills, savings, saved, previousByCategory] = await Promise.all([
     db.monthTotals(member.email, start, end),
     db.expensesByCategory(member.email, start, end),
     db.listTransactions(member.email, start, end),
@@ -67,6 +67,7 @@ async function Home({ searchParams }: { searchParams: PageProps<"/">["searchPara
     isCurrentMonth ? db.listBills(member.email) : Promise.resolve([]),
     isCurrentMonth ? savingsFor(member.email, today) : Promise.resolve(null),
     db.savedBetween(member.email, start, end),
+    db.expensesByCategory(member.email, previous, previousEnd),
   ]);
   // Embaixo do saldo aparece no máximo UMA linha: conta vencendo tem prioridade sobre "Sobrou dinheiro?"
   const sheetBills = bills.map((b) => toSheetBill(b, today));
@@ -161,24 +162,20 @@ async function Home({ searchParams }: { searchParams: PageProps<"/">["searchPara
           {totals.expense > 0 && <DailyChart byDay={byDay} month={month} today={today} fmt={fmt} />}
 
           {byCategory.length > 0 && (
-            <section data-tour="categorias">
-              <h2 className="mb-2.5 font-bold">Para onde foi o dinheiro</h2>
-              <div className="flex h-3.5 gap-0.5 overflow-hidden rounded-full">
-                {byCategory.map((c) => (
-                  <span key={c.category} style={{ flex: c.totalCents, background: categoryColor(c.category) }} className="min-w-1" />
-                ))}
-              </div>
-              <ul className="mt-3 divide-y divide-line">
-                {byCategory.map((c) => (
-                  <li key={c.category} className="flex items-center gap-3 py-2">
-                    <CategoryIcon category={c.category} size={36} />
-                    <span className="flex-1">{categoryName(c.category)}</span>
-                    <span className="text-sm text-muted">{Math.round((c.totalCents / totals.expense) * 100)}%</span>
-                    <span className="min-w-24 text-right font-semibold">{fmt(c.totalCents)}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
+            <CategoryChart
+              items={byCategory.map((c) => ({
+                ...c,
+                name: categoryName(c.category),
+                color: categoryColor(c.category),
+                previousCents: previousByCategory.find((p) => p.category === c.category)?.totalCents ?? 0,
+              }))}
+              totalCents={totals.expense}
+              monthWord={monthName(month).split(" ")[0].toLowerCase()}
+              previousWord={monthName(previous).split(" ")[0].toLowerCase()}
+              partial={isCurrentMonth}
+              hidden={hide}
+              extratoBase={`/extrato?mes=${monthParam(month)}&tipo=expense&categoria=`}
+            />
           )}
         </div>
 
