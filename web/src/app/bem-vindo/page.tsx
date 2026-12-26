@@ -1,4 +1,4 @@
-// Apresentação do NorthFinance para quem ainda não entrou. Quem já está logado vai direto para o app.
+// Apresentação do NorthFinance (bússola 3D e capítulos) para quem ainda não entrou. Quem já está logado vai direto para o app.
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { Landing } from "@/components/landing";
 import { currentUser } from "@/lib/session";
 
-import "./landing.css";
+import "./bussola.css";
 
 export const metadata: Metadata = {
   title: "NorthFinance · Seu dinheiro, com direção",

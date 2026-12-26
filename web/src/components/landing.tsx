@@ -1,162 +1,118 @@
 "use client";
-// Página de apresentação (/bem-vindo), para quem ainda não entrou:
-// ícone do NorthFinance em 3D (gira ao arrastar), 3 cores de tema que trocam a página inteira,
-// e um celular que troca de tela conforme a pessoa rola.
+// Página de apresentação (/bem-vindo), para quem ainda não entrou: uma bússola 3D do NorthFinance
+// e uma história em 5 capítulos. Conforme a pessoa rola, a agulha muda de direção e, no fim, aponta para o norte.
 // O 3D (three.js) só é baixado aqui, depois que a página aparece.
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
-const THEMES = {
-  norte: { label: "Norte", colors: ["#1e4fd6", "#22c55e"] },
-  aurora: { label: "Aurora", colors: ["#7c3aed", "#ec4899"] },
-  ouro: { label: "Ouro", colors: ["#a87a1c", "#f3d27a"] },
-} as const;
-type ThemeName = keyof typeof THEMES;
+type Compass = { setProgress: (p: number) => void; dispose: () => void };
 
-const SCREENS = [
-  { src: "/landing/inicio.webp", alt: "Tela inicial do NorthFinance", kicker: "Início", title: ["Quanto sobrou,", "num olhar."] },
-  { src: "/landing/metas.webp", alt: "Tela de metas", kicker: "Metas", title: ["Guarde para o que", "importa."] },
-  { src: "/landing/anotar.webp", alt: "Tela de anotar", kicker: "Anotar", title: ["Anotou, pronto.", "Em 3 segundos."] },
-];
-
-const FEATURES = [
-  { title: "Fale e pronto", text: "“Gastei 35 no mercado” vira lançamento sozinho.", icon: <><rect x="9" y="2" width="6" height="12" rx="3" /><path d="M5 10a7 7 0 0 0 14 0M12 17v5" /></> },
-  { title: "Limite do mês", text: "O app avisa antes de você passar do ponto.", icon: <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" /></> },
-  { title: "Compras parceladas", text: "Cada parcela aparece no mês certo.", icon: <><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20M6 15h4" /></> },
-  { title: "Seus dados são seus", text: "O app só anota. Não guarda nem movimenta dinheiro.", icon: <><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></> },
-];
-
-type Icon3D = { setColors: (c: readonly [string, string]) => void; nudge: () => void; dispose: () => void };
+const CHAPTERS = 5;
+const BARS = [["100%", "#3b82f6", "+12%"], ["66%", "#eab308", "+40%"], ["60%", "#10b981", "igual"], ["47%", "#8b5cf6", "-14%"], ["28%", "#06b6d4", "-25%"]];
 
 export function Landing() {
-  const [theme, setTheme] = useState<ThemeName>("norte");
-  const [screen, setScreen] = useState(0);
   const stage = useRef<HTMLDivElement>(null);
-  const story = useRef<HTMLElement>(null);
-  const icon = useRef<Icon3D | null>(null);
-  const [a, b] = THEMES[theme].colors;
+  const compass = useRef<Compass | null>(null);
+  const [progress, setProgress] = useState(0);
 
-  // Monta o 3D
   useEffect(() => {
     let cancelled = false;
-    import("@/lib/landing-icon").then(({ createIcon }) => {
+    const read = () => {
+      const max = document.documentElement.scrollHeight - innerHeight;
+      return max > 0 ? Math.min(1, Math.max(0, scrollY / max)) : 0;
+    };
+    import("@/lib/landing-compass").then(({ createCompass }) => {
       if (cancelled || !stage.current) return;
-      icon.current = createIcon(stage.current, THEMES.norte.colors);
+      compass.current = createCompass(stage.current);
+      compass.current.setProgress(read());
     });
+    function onScroll() {
+      const p = read();
+      setProgress(p);
+      compass.current?.setProgress(p);
+    }
+    addEventListener("scroll", onScroll, { passive: true });
     return () => {
       cancelled = true;
-      icon.current?.dispose();
-      icon.current = null;
+      removeEventListener("scroll", onScroll);
+      compass.current?.dispose();
+      compass.current = null;
     };
   }, []);
 
-  // Rolagem: qual tela o celular mostra
-  useEffect(() => {
-    function onScroll() {
-      const el = story.current;
-      if (!el) return;
-      const r = el.getBoundingClientRect();
-      const p = Math.min(0.999, Math.max(0, -r.top / (r.height - innerHeight)));
-      setScreen(Math.floor(p * SCREENS.length));
-    }
-    addEventListener("scroll", onScroll, { passive: true });
-    onScroll();
-    return () => removeEventListener("scroll", onScroll);
-  }, []);
-
-  function choose(name: ThemeName) {
-    setTheme(name);
-    icon.current?.setColors(THEMES[name].colors);
-    icon.current?.nudge();
-  }
+  const chapter = Math.round(progress * (CHAPTERS - 1)) + 1;
 
   return (
-    <div className="lp" style={{ "--a": a, "--b": b } as React.CSSProperties}>
-      <div className="lp-glow" />
-      <div className="lp-grain" />
-
-      <nav className="lp-nav">
-        <span className="lp-brand"><img src="/logo.svg" alt="" /><span><b>North</b>Finance</span></span>
-        <Link className="lp-nav-cta" href="/entrar">Entrar</Link>
+    <div className="nl">
+      <nav className="nl-nav">
+        <Link href="/bem-vindo" className="nl-brand"><img src="/logo.svg" alt="" /><span><b>North</b>Finance</span></Link>
+        <Link href="/simulador" className="nl-mono nl-hide-sm">Simulador</Link>
+        <Link href="/entrar" className="nl-nav-cta">Entrar</Link>
       </nav>
 
-      <section className="lp-hero">
-        <div className="lp-stage" ref={stage}>
-          <div className="lp-hint">↔ arraste para girar</div>
-        </div>
-        <div className="lp-copy">
-          <span className="lp-kicker"><i /> Finanças sem complicação</span>
-          <h1>Seu dinheiro,<br /><span className="lp-grad">com direção.</span></h1>
-          <p className="lp-lead">Anote em segundos, veja para onde vai cada real e chegue nas suas metas.</p>
-          <div className="lp-ctas">
-            <Link className="lp-btn lp-btn-main" href="/entrar">Começar agora →</Link>
-            <a className="lp-btn lp-btn-ghost" href="#como">Ver como funciona</a>
-          </div>
-          <div className="lp-themes" role="group" aria-label="Cor da página">
-            <span>Cor</span>
-            {(Object.keys(THEMES) as ThemeName[]).map((name) => (
-              <button
-                key={name}
-                type="button"
-                className="lp-sw"
-                aria-label={THEMES[name].label}
-                aria-pressed={theme === name}
-                onClick={() => choose(name)}
-                style={{ background: `linear-gradient(135deg, ${THEMES[name].colors[0]}, ${THEMES[name].colors[1]})` }}
-              />
-            ))}
-          </div>
-        </div>
-      </section>
+      <div className="nl-stage" ref={stage} aria-hidden="true" />
+      <div className="nl-progress" aria-hidden="true"><i style={{ width: `${progress * 100}%` }} /></div>
+      <div className="nl-counter nl-mono" aria-hidden="true">{String(chapter).padStart(2, "0")} / {String(CHAPTERS).padStart(2, "0")}</div>
 
-      <section className="lp-story" id="como" ref={story}>
-        <div className="lp-sticky">
-          <div className="lp-caps">
-            {SCREENS.map((s, i) => (
-              <div key={s.kicker} className={`lp-cap${i === screen ? " on" : ""}`} aria-hidden={i !== screen}>
-                <small className="lp-grad">{s.kicker}</small>
-                <h2>{s.title[0]}<br />{s.title[1]}</h2>
-              </div>
-            ))}
+      <main>
+        <section className="nl-ch">
+          <p className="nl-kick"><i /><span className="nl-mono">Um novo norte</span></p>
+          <h1>Seu dinheiro tem direção.<span>Agora você também.</span></h1>
+          <p className="nl-lead">O NorthFinance mostra para onde vai cada real, quanto falta para as suas metas e o que dá para guardar. Simples como anotar no celular.</p>
+          <div className="nl-row">
+            <Link href="/entrar" className="nl-btn">Começar agora</Link>
+            <span className="nl-mono">Role para explorar ↓</span>
           </div>
-          <div className="lp-phone">
-            <div className="lp-island" />
-            <div className="lp-screen">
-              <div className="lp-status"><span>9:41</span><i /></div>
-              {SCREENS.map((s, i) => (
-                <img key={s.src} src={s.src} alt={s.alt} className={i === screen ? "on" : ""} loading={i === 0 ? "eager" : "lazy"} />
+        </section>
+
+        <section className="nl-ch">
+          <p className="nl-kick"><i /><span className="nl-mono">02 · Anote</span></p>
+          <h2>Três toques.<br /><span>Ou só fale.</span></h2>
+          <p className="nl-lead">“Gastei 45 no mercado.” Pronto: valor, categoria e data no lugar certo.</p>
+          <div className="nl-card">
+            <p className="nl-step"><b>R$ 45,90</b> Mercado do bairro</p>
+            <p className="nl-step"><b>Mercado</b> · hoje</p>
+          </div>
+        </section>
+
+        <section className="nl-ch">
+          <p className="nl-kick"><i /><span className="nl-mono">03 · Entenda</span></p>
+          <h2>Veja para onde<br /><span>o mês está indo.</span></h2>
+          <p className="nl-lead">Cada categoria comparada com o mês passado, no mesmo período. Você sabe onde apertar antes do fim do mês.</p>
+          <div className="nl-card">
+            <div className="nl-bars">
+              {BARS.map(([h, c, l]) => (
+                <div key={c}><i style={{ height: h, background: c }} /><span>{l}</span></div>
               ))}
             </div>
           </div>
-          <div className="lp-dots" aria-hidden="true">
-            {SCREENS.map((s, i) => <i key={s.src} className={i === screen ? "on" : ""} />)}
+        </section>
+
+        <section className="nl-ch">
+          <p className="nl-kick"><i /><span className="nl-mono">04 · Planeje e conquiste</span></p>
+          <h2>Metas que enchem<br /><span>na sua frente.</span></h2>
+          <p className="nl-lead">Escolha quanto guardar por mês e acompanhe cada meta subindo, do celular novo à entrada do carro.</p>
+          <div className="nl-card nl-goal">
+            <div className="nl-glass"><i /></div>
+            <div>
+              <p className="nl-mono">Viagem de férias</p>
+              <p className="nl-pct">80%</p>
+              <span className="nl-pill">✓ Celular já garantido</span>
+            </div>
           </div>
-        </div>
-      </section>
+          <Link href="/simulador" className="nl-mono nl-link">Simular uma meta →</Link>
+        </section>
 
-      <section className="lp-features">
-        <h3>Feito para ser<br /><span className="lp-grad">simples de verdade.</span></h3>
-        {FEATURES.map((f) => (
-          <div key={f.title} className="lp-f">
-            <div className="lp-ic"><svg viewBox="0 0 24 24">{f.icon}</svg></div>
-            <div><b>{f.title}</b><p>{f.text}</p></div>
+        <section className="nl-ch">
+          <p className="nl-kick"><i /><span className="nl-mono">05 · Comece</span></p>
+          <h2>O próximo passo<br /><span>aponta para cá.</span></h2>
+          <p className="nl-lead">Entre com a sua conta Google. O acesso é por convite: peça o seu a quem já usa.</p>
+          <div className="nl-row">
+            <Link href="/entrar" className="nl-btn">Entrar no NorthFinance</Link>
           </div>
-        ))}
-      </section>
-
-      <Link className="lp-sim" href="/simulador">
-        <span><b>Quanto dá pra juntar?</b><small>Simule em 10 segundos</small></span>
-        <span aria-hidden="true">→</span>
-      </Link>
-
-      <section className="lp-final">
-        <h3>Comece hoje.<br /><span className="lp-grad">Simples assim.</span></h3>
-        <p>Entre com sua conta Google. O acesso é por convite: peça o seu a quem já usa.</p>
-        <Link className="lp-btn lp-btn-main" href="/entrar">Começar agora →</Link>
-      </section>
-      <footer className="lp-footer">
-        NorthFinance · feito no Brasil · <Link href="/privacidade">Privacidade</Link>
-      </footer>
+          <footer className="nl-mono nl-footer">NorthFinance · feito no Brasil · <Link href="/privacidade">Privacidade</Link></footer>
+        </section>
+      </main>
     </div>
   );
 }
