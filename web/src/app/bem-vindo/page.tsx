@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { Landing } from "@/components/landing";
+import { SiteThemeScript } from "@/components/site-theme";
 import { currentUser } from "@/lib/session";
 
 import "./bussola.css";
@@ -16,6 +17,7 @@ export const metadata: Metadata = {
 export default function Page() {
   return (
     <>
+      <SiteThemeScript />
       <Suspense>
         <AlreadyIn />
       </Suspense>

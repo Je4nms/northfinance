@@ -1,11 +1,15 @@
-/* Apresentação (/bem-vindo): bússola 3D à direita e a história em capítulos à esquerda. Sempre clara. */
+/* Apresentação (/bem-vindo): bússola 3D à direita e a história em capítulos à esquerda. Clara, ou escura pelo botão do topo. */
 html:has(.nl) { background: #f6f7fb; }
+html[data-site-theme="dark"]:has(.nl) { background: #08090c; }
 .nl {
   --a: #1e4fd6; --b: #22c55e;
   --bg: #f6f7fb; --fg: #0f172a; --dim: #b6bdca; --muted: #5b6475; --line: rgb(15 23 42 / .1); --card: #fff;
   position: relative; isolation: isolate; min-height: 100dvh; overflow-x: clip; background: var(--bg); color: var(--fg);
 }
 .nl a { color: inherit; }
+[data-site-theme="dark"] .nl { --bg: #08090c; --fg: #f3f4f6; --dim: #4a505c; --muted: #8b93a1; --line: rgb(255 255 255 / .09); --card: #121419; }
+.nl, .nl-card, .nl-nav-cta, .nl-theme { transition: background-color .4s, color .4s, border-color .4s; }
+.nl-theme { display: grid; place-items: center; width: 40px; height: 40px; margin-right: -20px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--fg); cursor: pointer; }
 .nl-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); }
 
 .nl-nav { position: fixed; inset: 0 0 auto; z-index: 20; display: flex; align-items: center; gap: 32px;
@@ -37,6 +41,7 @@ html:has(.nl) { background: #f6f7fb; }
 
 .nl-card { margin-top: 40px; background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 20px; max-width: 430px;
   box-shadow: 0 24px 50px -36px rgb(15 23 42 / .35); }
+[data-site-theme="dark"] .nl-card { box-shadow: none; }
 .nl-step { display: flex; gap: 12px; align-items: baseline; font-size: 15px; color: var(--muted); }
 .nl-step + .nl-step { margin-top: 10px; }
 .nl-step b { color: var(--fg); font-weight: 700; }
@@ -54,6 +59,7 @@ html:has(.nl) { background: #f6f7fb; }
 /* Celular: a bússola fica no topo, menor, e o texto passa por baixo dela */
 @media (max-width: 900px) {
   .nl-nav { padding: calc(env(safe-area-inset-top) + 12px) 20px 12px; gap: 16px; }
+  .nl-theme { margin-right: -6px; }
   .nl-hide-sm { display: none; }
   .nl-stage { top: calc(env(safe-area-inset-top) + 56px); width: 100vw; height: 36vh; z-index: 3;
     background: linear-gradient(var(--bg) 82%, transparent); }

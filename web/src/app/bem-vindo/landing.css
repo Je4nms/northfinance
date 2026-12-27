@@ -1,7 +1,9 @@
 /* Base das páginas claras de apresentação (hoje usada pelo /simulador): cores, menu do topo, título em degradê e botões */
 html:has(.lp) { background: #f6f7fb; }
+html[data-site-theme="dark"]:has(.lp) { background: #08090c; }
 .lp {
   --bg: #f6f7fb; --fg: #0f172a; --muted: #5b6475; --line: rgb(15 23 42 / .08); --card: rgb(255 255 255 / .8);
+  --surface: #fff; --chip: #f3f5f9; --soft: #eceff5; --track: #e6e9f0; --nav: rgb(246 247 251 / .72);
   position: relative; isolation: isolate; min-height: 100dvh; overflow-x: clip; background: var(--bg); color: var(--fg);
 }
 .lp a { color: inherit; }
@@ -11,7 +13,7 @@ html:has(.lp) { background: #f6f7fb; }
     radial-gradient(closest-side, color-mix(in oklab, var(--a) 55%, transparent), transparent) 15% 10% / 70vmax 70vmax no-repeat,
     radial-gradient(closest-side, color-mix(in oklab, var(--b) 40%, transparent), transparent) 90% 30% / 60vmax 60vmax no-repeat; }
 .lp-nav { position: fixed; inset: 0 0 auto; z-index: 20; display: flex; align-items: center; justify-content: space-between;
-  padding: calc(env(safe-area-inset-top) + 14px) 20px 14px; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); background: rgb(246 247 251 / .72); border-bottom: 1px solid var(--line); }
+  padding: calc(env(safe-area-inset-top) + 14px) 20px 14px; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); background: var(--nav); border-bottom: 1px solid var(--line); }
 .lp-brand { display: flex; align-items: center; gap: 10px; font-size: 18px; letter-spacing: -.02em; }
 .lp-brand b { font-weight: 800; }
 .lp-brand img { width: 30px; height: 30px; }
@@ -22,3 +24,11 @@ html:has(.lp) { background: #f6f7fb; }
 .lp h1 { font-size: clamp(44px, 12vw, 84px); line-height: .98; letter-spacing: -.045em; font-weight: 800; margin-top: 18px; }
 .lp-btn { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 16px; padding: 15px 22px; border-radius: 999px; }
 .lp-btn-main { background: linear-gradient(100deg, var(--a), var(--b)); color: #fff !important; box-shadow: 0 12px 34px -12px color-mix(in oklab, var(--a) 80%, transparent); }
+/* Tema escuro (botão sol/lua no topo) */
+[data-site-theme="dark"] .lp {
+  --bg: #08090c; --fg: #f3f4f6; --muted: #8b93a1; --line: rgb(255 255 255 / .09); --card: rgb(18 20 25 / .8);
+  --surface: #121419; --chip: #1a1d24; --soft: #22262e; --track: #2a2f38; --nav: rgb(8 9 12 / .72);
+}
+.lp, .lp-nav { transition: background-color .4s, color .4s, border-color .4s; }
+.lp-nav-end { display: flex; align-items: center; gap: 10px; }
+.lp-theme { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--fg); cursor: pointer; }

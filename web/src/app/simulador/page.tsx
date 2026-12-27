@@ -1,6 +1,7 @@
 // Simulador de metas: quanto dá pra juntar guardando todo mês. Aberto para todo mundo (logado ou não).
 import type { Metadata } from "next";
 
+import { SiteThemeScript } from "@/components/site-theme";
 import { Simulator } from "@/components/simulator";
 
 import "../bem-vindo/landing.css";
@@ -12,5 +13,10 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <Simulator />;
+  return (
+    <>
+      <SiteThemeScript />
+      <Simulator />
+    </>
+  );
 }

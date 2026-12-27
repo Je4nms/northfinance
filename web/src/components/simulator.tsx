@@ -5,6 +5,8 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
+import { SiteThemeToggle } from "@/components/site-theme";
+
 const COLORS = ["#1e4fd6", "#22c55e"] as const;
 const MONTHS = [
   { value: 6, label: "6 meses", title: "Em 6 meses" },
@@ -56,7 +58,10 @@ export function Simulator() {
       <div className="lp-glow" />
       <nav className="lp-nav">
         <Link className="lp-brand" href="/bem-vindo"><img src="/logo.svg" alt="" /><span><b>North</b>Finance</span></Link>
-        <Link className="lp-nav-cta" href="/entrar">Entrar</Link>
+        <span className="lp-nav-end">
+          <SiteThemeToggle className="lp-theme" />
+          <Link className="lp-nav-cta" href="/entrar">Entrar</Link>
+        </span>
       </nav>
 
       <main className="sim-main">
