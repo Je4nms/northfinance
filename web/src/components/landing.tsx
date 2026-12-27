@@ -5,7 +5,9 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
-type Compass = { setProgress: (p: number) => void; dispose: () => void };
+import { SiteThemeToggle, useSiteDark } from "@/components/site-theme";
+
+type Compass = { setProgress: (p: number) => void; setDark: (dark: boolean) => void; dispose: () => void };
 
 const CHAPTERS = 5;
 const BARS = [["100%", "#3b82f6", "+12%"], ["66%", "#eab308", "+40%"], ["60%", "#10b981", "igual"], ["47%", "#8b5cf6", "-14%"], ["28%", "#06b6d4", "-25%"]];
@@ -14,6 +16,8 @@ export function Landing() {
   const stage = useRef<HTMLDivElement>(null);
   const compass = useRef<Compass | null>(null);
   const [progress, setProgress] = useState(0);
+  const dark = useSiteDark();
+  const darkRef = useRef(dark);
 
   useEffect(() => {
     let cancelled = false;
@@ -25,6 +29,7 @@ export function Landing() {
       if (cancelled || !stage.current) return;
       compass.current = createCompass(stage.current);
       compass.current.setProgress(read());
+      compass.current.setDark(darkRef.current);
     });
     function onScroll() {
       const p = read();
@@ -40,6 +45,12 @@ export function Landing() {
     };
   }, []);
 
+  // A bússola acompanha o tema escolhido no botão do topo
+  useEffect(() => {
+    darkRef.current = dark;
+    compass.current?.setDark(dark);
+  }, [dark]);
+
   const chapter = Math.round(progress * (CHAPTERS - 1)) + 1;
 
   return (
@@ -47,6 +58,7 @@ export function Landing() {
       <nav className="nl-nav">
         <Link href="/bem-vindo" className="nl-brand"><img src="/logo.svg" alt="" /><span><b>North</b>Finance</span></Link>
         <Link href="/simulador" className="nl-mono nl-hide-sm">Simulador</Link>
+        <SiteThemeToggle className="nl-theme" />
         <Link href="/entrar" className="nl-nav-cta">Entrar</Link>
       </nav>
 

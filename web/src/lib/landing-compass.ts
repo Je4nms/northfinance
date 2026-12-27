@@ -1,4 +1,4 @@
-// Bússola 3D da apresentação (/bem-vindo): anel prateado, mostrador claro e a agulha azul com a ponta verde.
+// Bússola 3D da apresentação (/bem-vindo): anel prateado, mostrador (claro ou grafite) e a agulha azul com a ponta verde.
 // A agulha aponta para um lado em cada capítulo e para o norte no último. Só roda no navegador.
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
@@ -30,7 +30,8 @@ export function createCompass(stage: HTMLElement) {
   const metal = keep(new THREE.MeshPhysicalMaterial({ color: "#c9ced8", metalness: 1, roughness: 0.22, clearcoat: 1 }));
   compass.add(new THREE.Mesh(keep(new THREE.TorusGeometry(1.9, 0.16, 48, 160)), metal));
   compass.add(new THREE.Mesh(keep(new THREE.TorusGeometry(2.08, 0.04, 16, 160)), metal));
-  const face = new THREE.Mesh(keep(new THREE.CylinderGeometry(1.82, 1.82, 0.08, 96)), keep(new THREE.MeshPhysicalMaterial({ color: "#eef2f8", roughness: 0.5, metalness: 0.1 })));
+  const faceMat = keep(new THREE.MeshPhysicalMaterial({ color: "#eef2f8", roughness: 0.5, metalness: 0.1 }));
+  const face = new THREE.Mesh(keep(new THREE.CylinderGeometry(1.82, 1.82, 0.08, 96)), faceMat);
   face.rotation.x = Math.PI / 2;
   face.position.z = -0.12;
   compass.add(face);
@@ -87,12 +88,14 @@ export function createCompass(stage: HTMLElement) {
     s.closePath();
     return keep(new THREE.ExtrudeGeometry(s, { depth: 0.07, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 2 }));
   };
-  needle.add(new THREE.Mesh(half(1.35), keep(new THREE.MeshPhysicalMaterial({ color: "#2f6bf0", metalness: 0.4, roughness: 0.2, clearcoat: 1, emissive: "#0f3bb0", emissiveIntensity: 0.25 }))));
+  const northMat = keep(new THREE.MeshPhysicalMaterial({ color: "#2f6bf0", metalness: 0.4, roughness: 0.2, clearcoat: 1, emissive: "#0f3bb0", emissiveIntensity: 0.25 }));
+  needle.add(new THREE.Mesh(half(1.35), northMat));
   const tip = new THREE.Mesh(half(0.5), keep(new THREE.MeshPhysicalMaterial({ color: "#22c55e", metalness: 0.3, roughness: 0.2, clearcoat: 1, emissive: "#0a7a3a", emissiveIntensity: 0.3 })));
   tip.position.y = 0.86;
   tip.scale.set(0.42, 1, 1.05);
   needle.add(tip);
-  const south = new THREE.Mesh(half(1.0), keep(new THREE.MeshPhysicalMaterial({ color: "#9aa3b2", metalness: 0.8, roughness: 0.3 })));
+  const southMat = keep(new THREE.MeshPhysicalMaterial({ color: "#9aa3b2", metalness: 0.8, roughness: 0.3 }));
+  const south = new THREE.Mesh(half(1.0), southMat);
   south.rotation.z = Math.PI;
   needle.add(south);
   const cap = new THREE.Mesh(keep(new THREE.SphereGeometry(0.15, 32, 16)), metal);
@@ -103,12 +106,18 @@ export function createCompass(stage: HTMLElement) {
   const gCanvas = document.createElement("canvas");
   gCanvas.width = gCanvas.height = 256;
   const gCtx = gCanvas.getContext("2d")!;
-  const gr = gCtx.createRadialGradient(128, 128, 0, 128, 128, 128);
-  gr.addColorStop(0, "rgba(30,79,214,.22)");
-  gr.addColorStop(1, "rgba(30,79,214,0)");
-  gCtx.fillStyle = gr;
-  gCtx.fillRect(0, 0, 256, 256);
-  const glow = new THREE.Mesh(keep(new THREE.PlaneGeometry(6.5, 6.5)), keep(new THREE.MeshBasicMaterial({ map: keep(new THREE.CanvasTexture(gCanvas)), transparent: true, depthWrite: false })));
+  const glowTex = keep(new THREE.CanvasTexture(gCanvas));
+  const paintGlow = (rgb: string, alpha: number) => {
+    gCtx.clearRect(0, 0, 256, 256);
+    const gr = gCtx.createRadialGradient(128, 128, 0, 128, 128, 128);
+    gr.addColorStop(0, `rgba(${rgb},${alpha})`);
+    gr.addColorStop(1, `rgba(${rgb},0)`);
+    gCtx.fillStyle = gr;
+    gCtx.fillRect(0, 0, 256, 256);
+    glowTex.needsUpdate = true;
+  };
+  paintGlow("30,79,214", 0.22);
+  const glow = new THREE.Mesh(keep(new THREE.PlaneGeometry(6.5, 6.5)), keep(new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, depthWrite: false })));
   glow.position.z = -1.5;
   scene.add(glow);
 
@@ -135,7 +144,19 @@ export function createCompass(stage: HTMLElement) {
     renderer.render(scene, camera);
   });
 
+  // Tema escuro: mostrador grafite, marcações claras, agulha com mais brilho e um halo verde atrás
+  function setDark(dark: boolean) {
+    faceMat.color.set(dark ? "#0d1016" : "#eef2f8");
+    metal.color.set(dark ? "#d7dbe2" : "#c9ced8");
+    grey.color.set(dark ? "#8b93a1" : "#5b6475");
+    ink.color.set(dark ? "#f3f4f6" : "#0f172a");
+    southMat.color.set(dark ? "#3a404b" : "#9aa3b2");
+    northMat.emissiveIntensity = dark ? 0.45 : 0.25;
+    paintGlow(dark ? "34,197,94" : "30,79,214", dark ? 0.3 : 0.22);
+  }
+
   return {
+    setDark,
     setProgress(p: number) {
       progress = Math.min(1, Math.max(0, p));
     },
