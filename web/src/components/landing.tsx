@@ -1,6 +1,7 @@
 "use client";
 // Página de apresentação (/bem-vindo), para quem ainda não entrou: uma bússola 3D do NorthFinance
 // e uma história em 5 capítulos. Conforme a pessoa rola, a agulha muda de direção e, no fim, aponta para o norte.
+// Abre com um contador de carregamento rápido e tem um granulado sutil no fundo.
 // O 3D (three.js) só é baixado aqui, depois que a página aparece.
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -55,6 +56,8 @@ export function Landing() {
 
   return (
     <div className="nl">
+      <div className="nl-grain" aria-hidden="true" />
+      <Preloader />
       <nav className="nl-nav">
         <Link href="/bem-vindo" className="nl-brand"><img src="/logo.svg" alt="" /><span><b>North</b>Finance</span></Link>
         <Link href="/simulador" className="nl-mono nl-hide-sm">Simulador</Link>
@@ -69,7 +72,7 @@ export function Landing() {
       <main>
         <section className="nl-ch">
           <p className="nl-kick"><i /><span className="nl-mono">Um novo norte</span></p>
-          <h1>Seu dinheiro tem direção.<span>Agora você também.</span></h1>
+          <h1>Seu dinheiro tem direção<i className="nl-dot">.</i><span>Agora você também.</span></h1>
           <p className="nl-lead">O NorthFinance mostra para onde vai cada real, quanto falta para as suas metas e o que dá para guardar. Simples como anotar no celular.</p>
           <div className="nl-row">
             <Link href="/entrar" className="nl-btn">Começar agora</Link>
@@ -125,6 +128,35 @@ export function Landing() {
           <footer className="nl-mono nl-footer">NorthFinance · feito no Brasil · <Link href="/privacidade">Privacidade</Link></footer>
         </section>
       </main>
+    </div>
+  );
+}
+
+/** Entrada: contador de 0 a 100% enquanto a página arruma a casa, e some sozinho. */
+function Preloader() {
+  const [pct, setPct] = useState(0);
+  const [gone, setGone] = useState(false);
+  useEffect(() => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const id = requestAnimationFrame(() => setGone(true));
+      return () => cancelAnimationFrame(id);
+    }
+    const start = performance.now();
+    let id = 0;
+    const tick = (now: number) => {
+      const u = Math.min(1, (now - start) / 900);
+      setPct(Math.round((1 - Math.pow(1 - u, 3)) * 100));
+      if (u < 1) id = requestAnimationFrame(tick);
+      else setTimeout(() => setGone(true), 450);
+    };
+    id = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(id);
+  }, []);
+  if (gone) return null;
+  return (
+    <div className={`nl-pre${pct >= 100 ? " out" : ""}`} aria-hidden="true">
+      <span className="nl-mono">Carregando o seu norte</span>
+      <b>{pct}%</b>
     </div>
   );
 }
