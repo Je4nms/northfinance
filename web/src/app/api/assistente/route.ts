@@ -38,10 +38,10 @@ export async function POST(request: Request) {
 
   const history = readHistory(await request.json().catch(() => null));
   if (!history) return fail(400, "Pergunta inválida.");
-  if ((await db.aiQuestionsToday(user.email)) >= AI_DAILY_LIMIT) {
+  // Conta e registra juntas: várias perguntas mandadas ao mesmo tempo não passam do limite
+  if (!(await db.claimAiQuestion(user.email, AI_DAILY_LIMIT))) {
     return fail(429, `Você já fez as ${AI_DAILY_LIMIT} perguntas de hoje. Amanhã tem mais!`);
   }
-  await db.recordAiQuestion(user.email);
 
   const encoder = new TextEncoder();
   const body = new ReadableStream({

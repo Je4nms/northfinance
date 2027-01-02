@@ -1,5 +1,7 @@
 // Tarefa diária das notificações. A Vercel chama esta rota todo dia às 12h UTC (9h em São Paulo),
 // mandando o CRON_SECRET no cabeçalho. Antes dos avisos, apaga de vez as contas que passaram dos 3 dias. Para testar sem mandar nada: ?simular=1 (e ?hoje=AAAA-MM-DD para outra data).
+import { timingSafeEqual } from "node:crypto";
+
 import * as db from "@/lib/db";
 import { todayInSaoPaulo } from "@/lib/money";
 import { dayContext, pickNotification } from "@/lib/notifications";
@@ -7,7 +9,10 @@ import { pushConfigured, pushTo } from "@/lib/push";
 
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;
-  if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) {
+  // Comparação em tempo constante: o tempo de resposta não dá pista de quantas letras acertou
+  const given = Buffer.from(request.headers.get("authorization") ?? "");
+  const expected = Buffer.from(`Bearer ${secret}`);
+  if (!secret || given.length !== expected.length || !timingSafeEqual(given, expected)) {
     return Response.json({ error: "Não autorizado." }, { status: 401 });
   }
   const url = new URL(request.url);

@@ -922,8 +922,22 @@ export async function aiQuestionsToday(email: string): Promise<number> {
   return rows[0].n;
 }
 
-export async function recordAiQuestion(email: string): Promise<void> {
-  await sql`INSERT INTO ai_usage (owner) VALUES (${email})`;
+/**
+ * Conta e registra a pergunta de uma vez: só registra se ainda couber no limite do dia.
+ * A trava (advisory lock) faz perguntas mandadas ao mesmo tempo pela mesma pessoa esperarem a vez,
+ * então ninguém passa do limite mandando várias juntas.
+ */
+export async function claimAiQuestion(email: string, limit: number): Promise<boolean> {
+  return sql.begin(async (tx) => {
+    await tx`SELECT pg_advisory_xact_lock(hashtext(${"ai:" + email}))`;
+    const [{ n }] = await tx`
+      SELECT COUNT(*)::int AS n FROM ai_usage
+      WHERE owner = ${email} AND (asked_at AT TIME ZONE 'America/Sao_Paulo')::date = (now() AT TIME ZONE 'America/Sao_Paulo')::date
+    `;
+    if (n >= limit) return false;
+    await tx`INSERT INTO ai_usage (owner) VALUES (${email})`;
+    return true;
+  });
 }
 
 // --- Lançar com uma frase (limite separado do assistente) ---

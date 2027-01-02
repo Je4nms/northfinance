@@ -1,6 +1,6 @@
 "use server";
 // Ações que mudam dados. Rodam no servidor: o navegador só manda o formulário.
-import { timingSafeEqual } from "node:crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
 
 import { refresh } from "next/cache";
 import { cookies } from "next/headers";
@@ -17,6 +17,7 @@ import { MAX_PHRASE, PHRASE_DAILY_LIMIT, readPhrase } from "@/lib/quick-entry";
 import { guessCategory, isOwnTransfer, MAX_DESCRIPTION, MAX_IMPORT_ROWS, sameMoneyKey, type ImportRow } from "@/lib/statement-import";
 import { currentMember, currentUser } from "@/lib/session";
 import { safeError } from "@/lib/log";
+import { isPushService } from "@/lib/push-hosts";
 
 // Para onde ir depois de entrar (ex.: o simulador manda para as Metas). Só destinos conhecidos.
 const AFTER_LOGIN: Record<string, string> = { metas: "/metas" };
@@ -145,7 +146,7 @@ const MONTHS_SHORT = ["janeiro", "fevereiro", "março", "abril", "maio", "junho"
 export async function deleteInstallmentPurchase(group: string, redirectTo?: string) {
   const member = await currentMember();
   if (!/^[0-9a-f-]{36}$/.test(group)) return;
-  await stashUndo(await db.deleteInstallmentPurchaseReturning(member.email, group));
+  await stashUndo(member.email, await db.deleteInstallmentPurchaseReturning(member.email, group));
   if (redirectTo === "/extrato") redirect("/extrato");
   refresh();
 }
@@ -435,7 +436,7 @@ export async function savePushSubscription(sub: { endpoint?: unknown; keys?: { p
   const endpoint = typeof sub?.endpoint === "string" ? sub.endpoint : "";
   const p256dh = typeof sub?.keys?.p256dh === "string" ? sub.keys.p256dh : "";
   const auth = typeof sub?.keys?.auth === "string" ? sub.keys.auth : "";
-  if (!endpoint.startsWith("https://") || endpoint.length > 1000 || !p256dh || p256dh.length > 200 || !auth || auth.length > 100) return false;
+  if (!isPushService(endpoint) || endpoint.length > 1000 || !p256dh || p256dh.length > 200 || !auth || auth.length > 100) return false;
   await db.savePushSubscription(member.email, { endpoint, p256dh, auth });
   return true;
 }
@@ -448,7 +449,7 @@ export async function removePushSubscription(endpoint: string) {
 export async function deleteTransaction(id: number) {
   const member = await currentMember();
   if (!Number.isSafeInteger(id)) return;
-  await stashUndo(await db.deleteTransactionReturning(member.email, id));
+  await stashUndo(member.email, await db.deleteTransactionReturning(member.email, id));
   redirect("/extrato");
 }
 
@@ -458,20 +459,38 @@ export async function deleteTransaction(id: number) {
 const UNDO_COOKIE = "nf-desfazer";
 const UNDO_SECONDS = 30;
 
-async function stashUndo(rows: db.DeletedRow[]) {
-  if (rows.length === 0) return;
+// O cookie vai assinado com a chave secreta do app (AUTH_SECRET): se alguém mexer nele ou fabricar
+// um no navegador, a assinatura não bate e o servidor ignora. A assinatura também amarra o cookie
+// a quem apagou e à hora em que apagou, então ele não serve para outra pessoa nem depois dos 30 segundos.
+function undoSignature(payload: string): Buffer {
+  return createHmac("sha256", process.env.AUTH_SECRET ?? "").update("nf-desfazer:" + payload).digest();
+}
+
+async function stashUndo(owner: string, rows: db.DeletedRow[]) {
+  if (rows.length === 0 || !process.env.AUTH_SECRET) return;
   const store = await cookies();
-  store.set(UNDO_COOKIE, JSON.stringify({ at: Date.now(), rows }), {
+  const payload = Buffer.from(JSON.stringify({ at: Date.now(), owner, rows })).toString("base64url");
+  store.set(UNDO_COOKIE, `${payload}.${undoSignature(payload).toString("base64url")}`, {
     httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: UNDO_SECONDS, path: "/",
   });
 }
 
-/** Lê o cookie do "Desfazer" e confere cada campo (ele vem do navegador, então nunca confiamos às cegas). */
+/**
+ * Lê o cookie do "Desfazer": confere a assinatura, se é de quem está logado, o prazo e cada campo
+ * (ele vem do navegador, então nunca confiamos às cegas).
+ */
 export async function readUndo(): Promise<db.DeletedRow[] | null> {
   const raw = (await cookies()).get(UNDO_COOKIE)?.value;
-  if (!raw) return null;
+  if (!raw || !process.env.AUTH_SECRET) return null;
+  const [payload, signature] = raw.split(".");
+  if (!payload || !signature) return null;
+  const given = Buffer.from(signature, "base64url");
+  const expected = undoSignature(payload);
+  if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
+  const user = await currentUser();
   try {
-    const { at, rows } = JSON.parse(raw) as { at: number; rows: db.DeletedRow[] };
+    const { at, owner, rows } = JSON.parse(Buffer.from(payload, "base64url").toString()) as { at: number; owner: string; rows: db.DeletedRow[] };
+    if (!user || owner !== user.email) return null;
     if (typeof at !== "number" || Date.now() - at > UNDO_SECONDS * 1000 || !Array.isArray(rows) || rows.length === 0 || rows.length > MAX_INSTALLMENTS) return null;
     const ok = rows.every((r) =>
       (r.kind === "income" || r.kind === "expense") &&
@@ -492,7 +511,8 @@ export async function undoDelete() {
   const member = await currentMember();
   const rows = await readUndo();
   (await cookies()).delete(UNDO_COOKIE);
-  if (rows) await db.restoreTransactions(member.email, rows);
+  // Desfazer também grava: entra no limite de velocidade como qualquer outra gravação
+  if (rows && !(await tooFast(member.email))) await db.restoreTransactions(member.email, rows);
   refresh();
 }
 
