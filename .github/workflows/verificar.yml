@@ -43,6 +43,7 @@ jobs:
       - name: Auditoria das dependências
         run: npm audit --omit=dev --audit-level=high
       - name: Checagem de tipos
-        run: npx tsc --noEmit
+        # Os tipos das rotas (PageProps, LayoutProps) são gerados pelo Next antes de checar
+        run: npx next typegen && npx tsc --noEmit
       - name: Build
         run: npx next build
