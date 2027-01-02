@@ -127,7 +127,7 @@ export function PushHint({ publicKey }: { publicKey: string }) {
     <div className="mt-4 flex items-center gap-3 rounded-2xl bg-card p-3.5">
       <Bell size={20} className="flex-none text-primary" />
       <p className="flex-1 text-sm">Quer um aviso no celular antes das contas vencerem?</p>
-      <button type="button" onClick={enable} disabled={busy} className="rounded-full bg-primary px-3.5 py-2 text-sm font-semibold text-white disabled:opacity-60">
+      <button type="button" onClick={enable} disabled={busy} className="rounded-xl border border-primary px-3.5 py-2 text-sm font-semibold text-primary disabled:opacity-60">
         {busy ? "..." : "Ativar"}
       </button>
     </div>

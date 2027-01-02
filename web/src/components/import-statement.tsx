@@ -211,7 +211,7 @@ export function ImportStatement({ expenseCategories, incomeCategories }: { expen
       </div>
       <p className="flex items-start gap-3 text-sm text-muted">
         <Lock size={18} className="mt-0.5 flex-none text-income" />
-        O arquivo não fica guardado. O app só lê e salva os lançamentos que você confirmar. Nada vai para a IA.
+        O arquivo não fica guardado. O app só lê e salva os lançamentos que você confirmar.
       </p>
     </div>
   );

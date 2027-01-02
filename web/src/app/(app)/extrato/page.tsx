@@ -49,7 +49,7 @@ function parseDay(value: unknown): Date | null {
 }
 
 const pill = (active: boolean) =>
-  `rounded-full px-4 py-2 text-sm font-semibold ${active ? "bg-primary text-white" : "border border-line"}`;
+  `rounded-full px-4 py-2 text-sm font-semibold ${active ? "border border-primary bg-primary/15 text-fg" : "border border-line"}`;
 
 async function Statement({ searchParams }: { searchParams: Promise<Params> }) {
   const member = await currentMember();
@@ -138,7 +138,7 @@ async function Statement({ searchParams }: { searchParams: Promise<Params> }) {
       {transactions.length + saved.length > 0 ? (
         <>
           <p className="text-sm text-muted">
-            {transactions.length + saved.length} lançamento(s) · saldo do período: <b className="text-fg">{fmt(total)}</b>
+            {transactions.length + saved.length} {transactions.length + saved.length === 1 ? "lançamento" : "lançamentos"} · saldo do período: <b className="text-fg">{fmt(total)}</b>
           </p>
           <TransactionList transactions={transactions} saved={saved} today={today} fmt={fmt} />
         </>

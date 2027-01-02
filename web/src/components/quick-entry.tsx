@@ -117,7 +117,7 @@ export function QuickEntry({ consented: startConsented, onFill, active }: {
                   placeholder="Ex.: uber 25 ontem"
                   className="min-w-0 flex-1 rounded-xl bg-card px-3.5 py-3 outline-none" />
                 <button disabled={busy || speech.listening || !text.trim()}
-                  className="flex-none rounded-xl bg-primary px-4 font-semibold text-white transition-opacity disabled:opacity-50">
+                  className={`flex-none rounded-xl px-4 font-semibold transition-opacity disabled:opacity-50 ${speech.supported ? "border border-primary text-primary" : "bg-primary text-white"}`}>
                   {busy ? "Lendo..." : "Preencher"}
                 </button>
               </form>
