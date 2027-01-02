@@ -112,10 +112,21 @@ export function MetasClient({ ready, hide, today, monthSaved, reserveHint, goals
                   className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-2xl px-2 py-2.5 text-left transition-colors hover:bg-card">
                   <GoalIcon icon={g.icon} />
                   <div className="min-w-0 flex-1">
-                    <p className="flex justify-between gap-2"><b className="truncate">{g.name}</b><span className="text-sm text-muted">{percent(g)}%</span></p>
+                    <p className="flex justify-between gap-2">
+                      <b className="truncate">{g.name}</b>
+                      {/* Gradiente de meta: perto do fim, o app dá um empurrãozinho */}
+                      <span className={`flex-none text-sm ${percent(g) >= 80 && percent(g) < 100 ? "font-semibold text-income" : "text-muted"}`}>
+                        {percent(g) >= 100 ? "Concluída" : percent(g) >= 80 ? `Quase lá · ${percent(g)}%` : `${percent(g)}%`}
+                      </span>
+                    </p>
                     <Progress goal={g} />
                     <p className="truncate text-sm text-muted">
-                      {hide ? "R$ •••••" : `${short(g.savedCents)} de ${short(g.targetCents)}`}{g.place ? ` · ${g.place}` : ""}
+                      {hide
+                        ? "R$ •••••"
+                        : g.savedCents >= g.targetCents
+                          ? `${short(g.targetCents)} guardados`
+                          : <>Faltam <b className="text-fg">{short(g.targetCents - g.savedCents)}</b> de {short(g.targetCents)}</>}
+                      {g.place ? ` · ${g.place}` : ""}
                     </p>
                   </div>
                 </button>
@@ -192,7 +203,7 @@ export function MetasClient({ ready, hide, today, monthSaved, reserveHint, goals
 
 function Progress({ goal }: { goal: GoalView }) {
   return (
-    <div className="my-1.5 h-2 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuenow={percent(goal)} aria-valuemin={0} aria-valuemax={100} aria-label={`Progresso de ${goal.name}`}>
+    <div className={`my-1.5 overflow-hidden rounded-full bg-line transition-[height] ${percent(goal) >= 80 ? "h-2.5" : "h-2"}`} role="progressbar" aria-valuenow={percent(goal)} aria-valuemin={0} aria-valuemax={100} aria-label={`Progresso de ${goal.name}`}>
       <span className="block h-full rounded-full" style={{ width: `${Math.max(percent(goal), 2)}%`, background: goalColor(goal.icon) }} />
     </div>
   );

@@ -544,3 +544,17 @@ html[data-xmas] nav a:has(span[class*="bg-primary/15"]) {
 .ny-needle { transform-origin: 32px 32px; animation: ny-north 1.8s cubic-bezier(.2,.9,.25,1.15) .25s both; }
 @keyframes ny-north { from { transform: rotate(-130deg); } to { transform: rotate(0deg); } }
 @media (prefers-reduced-motion: reduce) { .ny-needle { animation: none; } }
+
+/* Barra "Desfazer": escura no tema claro e clara no escuro, com um traço que esvazia em 5 segundos */
+.nf-undo { position: fixed; overflow: hidden; background: #101828; color: #fff; animation: nf-undo-in .28s cubic-bezier(.2,.8,.2,1); }
+.nf-undo button { color: #4ade80; }
+.nf-undo-timer { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: #4ade80; transform-origin: left; animation: nf-undo-time 5s linear forwards; }
+@media (prefers-color-scheme: dark) { .nf-undo { background: #f0f2f5; color: #101828; } .nf-undo button { color: #1f8f63; } .nf-undo-timer { background: #1f8f63; } }
+@keyframes nf-undo-in { from { transform: translateY(12px); opacity: 0; } }
+@keyframes nf-undo-time { to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .nf-undo { animation: none; } .nf-undo-timer { animation: none; } }
+
+/* Botão Salvar grudado: um degradê do fundo por trás, para o texto do formulário não "aparecer" sob ele */
+@media (max-width: 767px) {
+  .nf-save { background: linear-gradient(to bottom, transparent, var(--bg) 0.75rem); }
+}

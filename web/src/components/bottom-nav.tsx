@@ -8,8 +8,8 @@ import { useEffect, useState } from "react";
 
 const TABS = [
   { href: "/", label: "Início", icon: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" },
-  { href: "/anotar", label: "Anotar", icon: "M12 5v14M5 12h14" },
   { href: "/extrato", label: "Extrato", icon: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6" },
+  { href: "/anotar", label: "Anotar", icon: "M12 5v14M5 12h14" },
   { href: "/metas", label: "Metas", icon: null },
   { href: "/menu", label: "Menu", icon: "M4 6h16M4 12h16M4 18h16" },
 ];
