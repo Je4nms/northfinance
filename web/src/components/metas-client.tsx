@@ -2,7 +2,7 @@
 // Parte interativa da aba Metas: lista, "Anotar que guardei/tirei", nova meta, detalhes,
 // a apresentação da primeira vez e o ✓ verde.
 import { CalendarDays, Info, Pencil, PiggyBank, Plus, Trash2 } from "lucide-react";
-import { useActionState, useCallback, useEffect, useState } from "react";
+import { useActionState, useCallback, useEffect, useOptimistic, useState } from "react";
 
 import { addGoal, addGoalEntry, deleteGoal, deleteGoalEntry, updateGoal, type FormState } from "@/app/actions";
 import { Celebrate } from "@/components/celebrate";
@@ -353,11 +353,20 @@ function EntryForm({ direction, goals, goalId, today, onDone }: {
 }
 
 /** Detalhes de uma meta: progresso, histórico, anotar, editar e apagar. */
-function Detail({ goal, fmt, today, onEntry, onEdit, onDeleted }: {
+function Detail({ goal: saved, fmt, today, onEntry, onEdit, onDeleted }: {
   goal: GoalView; fmt: (cents: number) => string; today: string;
   onEntry: (direction: "in" | "out") => void; onEdit: () => void; onDeleted: () => void;
 }) {
   const [confirm, setConfirm] = useState(false);
+  // Interface otimista: a anotação apagada some na hora e a barra se ajusta. Se o servidor
+  // não apagar, ela volta sozinha quando a resposta chega.
+  const [removed, removeNow] = useOptimistic<number[], number>([], (ids, id) => [...ids, id]);
+  const gone = saved.entries.filter((e) => removed.includes(e.id));
+  const goal: GoalView = gone.length === 0 ? saved : {
+    ...saved,
+    entries: saved.entries.filter((e) => !removed.includes(e.id)),
+    savedCents: saved.savedCents - gone.reduce((sum, e) => sum + e.amountCents, 0),
+  };
   const left = goal.targetCents - goal.savedCents;
   const todayDate = new Date(today + "T00:00:00Z");
 
@@ -391,7 +400,7 @@ function Detail({ goal, fmt, today, onEntry, onEdit, onDeleted }: {
                 <span className={`font-semibold tabular-nums ${e.amountCents > 0 ? "text-income" : "text-muted"}`}>
                   {e.amountCents > 0 ? "+" : "−"} {fmt(Math.abs(e.amountCents))}
                 </span>
-                <form action={deleteGoalEntry.bind(null, e.id)}>
+                <form action={async () => { removeNow(e.id); await deleteGoalEntry(e.id); }}>
                   <button aria-label="Apagar esta anotação" className="flex h-9 w-9 items-center justify-center rounded-full text-muted hover:text-expense"><Trash2 size={16} /></button>
                 </form>
               </li>

@@ -9,7 +9,7 @@ import { Suspense } from "react";
 import { Assistant } from "@/components/assistant";
 import { Brand } from "@/components/brand";
 import { CategoryIcon } from "@/components/category-icon";
-import { LoadingLogo } from "@/components/loading-logo";
+import { StatementSkeleton } from "@/components/skeletons";
 import { TransactionList } from "@/components/transaction-list";
 import { categoryName } from "@/lib/categories";
 import * as db from "@/lib/db";
@@ -30,7 +30,7 @@ export default function Page({ searchParams }: PageProps<"/extrato">) {
           <FileDown size={16} aria-hidden /> Importar do banco
         </Link>
       </div>
-      <Suspense fallback={<LoadingLogo />}>
+      <Suspense fallback={<StatementSkeleton />}>
         <Statement searchParams={searchParams} />
       </Suspense>
     </div>

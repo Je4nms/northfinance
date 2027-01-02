@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { leave } from "@/app/actions";
-import { LoadingLogo } from "@/components/loading-logo";
+import { MenuSkeleton } from "@/components/skeletons";
 import { DeleteAccountButton } from "@/components/delete-account";
 import { ChristmasToggle } from "@/components/christmas";
 import { CopyButton, FeedbackForm } from "@/components/menu-client";
@@ -20,7 +20,7 @@ const APP_URL = process.env.APP_URL || "https://northfinance.vercel.app";
 
 export default function Page({ searchParams }: PageProps<"/menu">) {
   return (
-    <Suspense fallback={<LoadingLogo fullScreen />}>
+    <Suspense fallback={<MenuSkeleton />}>
       <Menu searchParams={searchParams} />
     </Suspense>
   );
