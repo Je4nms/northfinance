@@ -558,3 +558,16 @@ html[data-xmas] nav a:has(span[class*="bg-primary/15"]) {
 @media (max-width: 767px) {
   .nf-save { background: linear-gradient(to bottom, transparent, var(--bg) 0.75rem); }
 }
+
+/* Meta concluída: o cartão sobe, o anel se completa e a agulha para no norte com uma leve mola */
+.nf-reached { animation: nf-fade .25s ease-out; }
+.nf-reached-card { animation: nf-reached-up .45s cubic-bezier(.2,.8,.2,1); }
+.nf-reached-ring { stroke-dashoffset: 339.3; animation: nf-reached-ring 1s .2s cubic-bezier(.4,0,.2,1) forwards; }
+.nf-reached-needle { transform-origin: 60px 60px; transform-box: view-box; animation: nf-reached-needle 1.3s .15s cubic-bezier(.34,1.4,.64,1) both; }
+@keyframes nf-reached-up { from { transform: translateY(24px); opacity: 0; } }
+@keyframes nf-reached-ring { to { stroke-dashoffset: 0; } }
+@keyframes nf-reached-needle { from { transform: rotate(-140deg); } to { transform: rotate(0deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .nf-reached, .nf-reached-card, .nf-reached-needle { animation: none; }
+  .nf-reached-ring { animation: none; stroke-dashoffset: 0; }
+}

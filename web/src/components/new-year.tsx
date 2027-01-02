@@ -11,7 +11,7 @@ import { MONTH_NAMES } from "@/lib/new-year";
 
 const KEY = "nf-ano";
 
-function closeCard(id: string, hide: () => void) {
+export function closeCard(id: string, hide: () => void) {
   try {
     const list = (localStorage.getItem(KEY) || "").split(" ").filter(Boolean);
     if (!list.includes(id)) list.push(id);

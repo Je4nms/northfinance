@@ -29,7 +29,7 @@ export async function leave() {
   await signOut({ redirectTo: "/entrar" });
 }
 
-export type FormState = { error?: string; ok?: string; detail?: string };
+export type FormState = { error?: string; ok?: string; detail?: string; reached?: string };
 
 // Maior valor aceito num lançamento ou na meta: R$ 1.000.000,00
 const MAX_CENTS = 100_000_000;
@@ -287,7 +287,7 @@ export async function addGoalEntry(_: FormState, form: FormData): Promise<FormSt
   refresh();
   const after = goal.savedCents + (out ? -amountCents : amountCents);
   if (!out && goal.savedCents < goal.targetCents && after >= goal.targetCents) {
-    return { ok: "Meta concluída!", detail: `Você juntou ${toBRL(after)} para ${goal.name}` };
+    return { ok: "Meta concluída!", detail: `Você juntou ${toBRL(after)}`, reached: goal.name };
   }
   return {
     ok: "Anotado",
@@ -506,7 +506,7 @@ export async function answerEnjoying(answer: "sim" | "sugestao" | "agora_nao") {
   const member = await currentMember();
   await db.setEnjoying(member.email, answer);
   if (answer === "agora_nao") refresh();
-  else redirect(answer === "sim" ? "/menu?curtiu=1" : "/menu#sugestao");
+  else redirect(answer === "sim" ? "/menu?curtiu=1" : "/menu?abrir=sugestao");
 }
 
 export async function toggleValues() {

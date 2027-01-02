@@ -1019,3 +1019,15 @@ export async function lastEntryDay(owner: string): Promise<string | null> {
   `;
   return rows[0]?.d ?? null;
 }
+
+/** "Comece em 3 passos": já anotou algum gasto? já criou alguma meta? (o limite vem de getGoal) */
+export async function firstSteps(owner: string): Promise<{ expense: boolean; meta: boolean }> {
+  const withGoals = await goalsReady();
+  const [r] = withGoals
+    ? await sql`
+        SELECT EXISTS (SELECT 1 FROM transactions WHERE owner = ${owner} AND kind = 'expense') AS expense,
+               EXISTS (SELECT 1 FROM goals WHERE owner = ${owner}) AS meta
+      `
+    : await sql`SELECT EXISTS (SELECT 1 FROM transactions WHERE owner = ${owner} AND kind = 'expense') AS expense, false AS meta`;
+  return { expense: r.expense, meta: r.meta };
+}
