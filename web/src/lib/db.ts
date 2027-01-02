@@ -182,6 +182,46 @@ export async function addTransaction(
   `;
 }
 
+// --- Importar extrato ---
+
+/** Lançamentos que já existem no período do arquivo, para marcar os repetidos (mesmo dia, valor e tipo). */
+export async function importMatches(owner: string, from: string, to: string): Promise<{ date: string; amountCents: number; kind: Kind; description: string }[]> {
+  const rows = await sql`
+    SELECT to_char(occurred_on, 'YYYY-MM-DD') AS day, amount_cents, kind, coalesce(description, '') AS description
+    FROM transactions
+    WHERE owner = ${owner} AND occurred_on >= ${from} AND occurred_on <= ${to}
+  `;
+  return rows.map((r) => ({ date: r.day, amountCents: r.amount_cents, kind: r.kind, description: r.description }));
+}
+
+/** "Lembrar a categoria" para várias descrições de uma vez: a última usada com cada uma. */
+export async function lastCategoriesFor(owner: string, descriptions: string[]): Promise<Map<string, string>> {
+  const keys = [...new Set(descriptions.map((d) => d.trim().toLowerCase()))];
+  if (keys.length === 0) return new Map();
+  const rows = await sql`
+    SELECT DISTINCT ON (kind, lower(trim(description))) kind, lower(trim(description)) AS key, category
+    FROM transactions
+    WHERE owner = ${owner} AND lower(trim(description)) = ANY(${keys})
+    ORDER BY kind, lower(trim(description)), occurred_on DESC, id DESC
+  `;
+  return new Map(rows.map((r) => [`${r.kind}|${r.key}`, r.category as string]));
+}
+
+/** Salva os lançamentos importados de uma vez (ou nenhum, se algo falhar). */
+export async function addImportedTransactions(
+  owner: string,
+  rows: { kind: Kind; amountCents: number; category: string; description: string; occurredOn: string }[],
+): Promise<void> {
+  await sql.begin(async (tx) => {
+    for (const r of rows) {
+      await tx`
+        INSERT INTO transactions (owner, kind, amount_cents, category, description, occurred_on)
+        VALUES (${owner}, ${r.kind}, ${r.amountCents}, ${r.category}, ${r.description}, ${r.occurredOn})
+      `;
+    }
+  });
+}
+
 // --- Categorias personalizadas (tabela criada por web/sql/categorias.sql) ---
 
 export async function customCategoriesReady(): Promise<boolean> {

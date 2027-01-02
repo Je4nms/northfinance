@@ -1,5 +1,5 @@
 // Menu no estilo "perfil": foto, nome e as opções em blocos
-import { Bell, ChevronRight, Gift, Compass, Download, Info, LogOut, MessageSquare, UserPlus } from "lucide-react";
+import { Bell, ChevronRight, Gift, Compass, Download, Info, LogOut, MessageSquare, Upload, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -78,8 +78,11 @@ async function Menu({ searchParams }: { searchParams: PageProps<"/menu">["search
       <section className={card}>
         <h2 className="flex items-center gap-2 font-bold"><Download size={18} className="text-primary" /> Seus dados</h2>
         <p className="text-sm text-muted">
-          Os seus dados são seus. Baixe uma planilha com todos os lançamentos e o que você guardou nas metas. Abre no Excel e no Google Planilhas.
+          Os seus dados são seus. Traga o extrato do seu banco de uma vez, ou baixe uma planilha com todos os lançamentos e o que você guardou nas metas (abre no Excel e no Google Planilhas).
         </p>
+        <Link href="/importar" className="flex w-full items-center justify-center gap-2 rounded-2xl bg-primary py-3 font-semibold text-white">
+          <Upload size={18} /> Importar extrato do banco
+        </Link>
         <a href="/api/exportar" download className="flex w-full items-center justify-center gap-2 rounded-2xl border border-line py-3 font-semibold">
           <Download size={18} /> Baixar meus dados
         </a>

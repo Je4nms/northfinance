@@ -7,12 +7,13 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { signIn, signOut } from "@/auth";
-import { categoryName, CUSTOM_ICONS, customCategory, MAX_CUSTOM_CATEGORIES, readCategoryName } from "@/lib/categories";
+import { categoryName, CUSTOM_ICONS, customCategory, MAX_CUSTOM_CATEGORIES, OTHERS, readCategoryName } from "@/lib/categories";
 import * as db from "@/lib/db";
 import { isGoalIcon } from "@/lib/goals";
 import { installmentAmounts, installmentDates, installmentLabel, MAX_INSTALLMENTS, MIN_INSTALLMENTS } from "@/lib/installments";
 import { centsToInput, dayMonth, dueDateIn, firstDueDate, isoDate, parseBRL, shiftMonth, todayInSaoPaulo, toBRL } from "@/lib/money";
 import { MAX_PHRASE, PHRASE_DAILY_LIMIT, readPhrase } from "@/lib/quick-entry";
+import { guessCategory, isOwnTransfer, MAX_DESCRIPTION, MAX_IMPORT_ROWS, sameMoneyKey, type ImportRow } from "@/lib/statement-import";
 import { currentMember, currentUser } from "@/lib/session";
 
 // Para onde ir depois de entrar (ex.: o simulador manda para as Metas). Só destinos conhecidos.
@@ -455,4 +456,70 @@ export async function toggleValues() {
   if (jar.get("nf-hide")?.value === "1") jar.delete("nf-hide");
   else jar.set("nf-hide", "1", { maxAge: 60 * 60 * 24 * 365, sameSite: "lax", path: "/" });
   refresh();
+}
+
+// --- Importar extrato ---
+// O navegador lê o arquivo e manda só as linhas (data, valor, tipo, descrição). O arquivo não chega aqui.
+
+export type ImportSuggestion = { category: string; duplicate: "same" | "maybe" | null; transfer: boolean };
+
+/** Confere as linhas lidas do arquivo: quais são válidas e no formato certo. */
+function readImportRows(raw: unknown): ImportRow[] | null {
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_IMPORT_ROWS) return null;
+  const today = todayInSaoPaulo();
+  const limit = isoDate(new Date(today.getTime() + 86_400_000));
+  const oldest = isoDate(new Date(Date.UTC(today.getUTCFullYear() - 5, today.getUTCMonth(), 1)));
+  const rows: ImportRow[] = [];
+  for (const r of raw) {
+    if (!r || typeof r !== "object") return null;
+    const { date, amountCents, kind, description } = r as Record<string, unknown>;
+    if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date > limit || date < oldest) return null;
+    if (!Number.isInteger(amountCents) || (amountCents as number) <= 0 || (amountCents as number) > MAX_CENTS) return null;
+    if (kind !== "expense" && kind !== "income") return null;
+    if (typeof description !== "string") return null;
+    rows.push({ date, amountCents: amountCents as number, kind, description: description.replace(/\s+/g, " ").trim().slice(0, MAX_DESCRIPTION) || "Sem descrição" });
+  }
+  return rows;
+}
+
+/** Sugestões para a tela de conferência: categoria, se parece repetido e se é fatura/transferência. */
+export async function prepareImport(raw: unknown): Promise<{ suggestions?: ImportSuggestion[]; error?: string }> {
+  const member = await currentMember();
+  const rows = readImportRows(raw);
+  if (!rows) return { error: "Não consegui ler os lançamentos desse arquivo." };
+  const dates = rows.map((r) => r.date).sort();
+  const [existing, remembered, allowedExpense, allowedIncome] = await Promise.all([
+    db.importMatches(member.email, dates[0], dates[dates.length - 1]),
+    db.lastCategoriesFor(member.email, rows.map((r) => r.description)),
+    db.allowedCategories(member.email, "expense"),
+    db.allowedCategories(member.email, "income"),
+  ]);
+  const exact = new Set(existing.map((e) => `${sameMoneyKey(e)}|${e.description.trim().toLowerCase()}`));
+  const money = new Set(existing.map(sameMoneyKey));
+  const suggestions = rows.map((r) => {
+    const allowed = r.kind === "expense" ? allowedExpense : allowedIncome;
+    const memory = remembered.get(`${r.kind}|${r.description.trim().toLowerCase()}`);
+    const guess = guessCategory(r.kind, r.description);
+    const category = memory && allowed.includes(memory) ? memory : guess && allowed.includes(guess) ? guess : OTHERS;
+    const key = sameMoneyKey(r);
+    const duplicate = exact.has(`${key}|${r.description.trim().toLowerCase()}`) ? "same" : money.has(key) ? "maybe" : null;
+    return { category, duplicate, transfer: isOwnTransfer(r.description) } satisfies ImportSuggestion;
+  });
+  return { suggestions };
+}
+
+/** Salva as linhas que a pessoa confirmou, cada uma com a categoria escolhida. */
+export async function saveImport(raw: unknown, categories: unknown): Promise<{ saved?: number; error?: string }> {
+  const member = await currentMember();
+  const rows = readImportRows(raw);
+  if (!rows || !Array.isArray(categories) || categories.length !== rows.length) return { error: "Não consegui salvar. Tente escolher o arquivo de novo." };
+  const [allowedExpense, allowedIncome] = await Promise.all([db.allowedCategories(member.email, "expense"), db.allowedCategories(member.email, "income")]);
+  const data = rows.map((r, i) => {
+    const allowed = r.kind === "expense" ? allowedExpense : allowedIncome;
+    const category = typeof categories[i] === "string" && allowed.includes(categories[i]) ? (categories[i] as string) : OTHERS;
+    return { kind: r.kind, amountCents: r.amountCents, category, description: r.description, occurredOn: r.date };
+  });
+  await db.addImportedTransactions(member.email, data);
+  refresh();
+  return { saved: data.length };
 }
