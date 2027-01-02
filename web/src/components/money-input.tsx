@@ -1,6 +1,6 @@
 "use client";
 // Campo de valor em reais: coloca o ponto do milhar enquanto a pessoa digita ("3500" vira "3.500")
-// e aceita só números e uma vírgula. O cursor continua no lugar certo mesmo editando no meio.
+// e aceita só números e uma vírgula (o ponto digitado vira vírgula). O cursor continua no lugar certo mesmo editando no meio.
 import { formatTyping } from "@/lib/money";
 
 type Props = Omit<React.InputHTMLAttributes<HTMLInputElement>, "type" | "inputMode"> & {
@@ -16,7 +16,14 @@ export function MoneyInput({ onValueChange, onInput, ...props }: Props) {
       autoComplete="off"
       onInput={(e) => {
         const el = e.currentTarget;
-        const caret = el.selectionStart ?? el.value.length;
+        let caret = el.selectionStart ?? el.value.length;
+        // Alguns teclados só têm o ponto: o ponto que a pessoa digitou vira vírgula ("45.90" é 45,90).
+        // Os pontos de milhar quem coloca é o próprio campo, então nunca chegam por aqui.
+        if ((e.nativeEvent as InputEvent).data === "." && el.value[caret - 1] === ".") {
+          el.value = el.value.slice(0, caret - 1) + "," + el.value.slice(caret);
+          el.setSelectionRange(caret, caret);
+          caret = el.selectionStart ?? caret;
+        }
         // Quantos números/vírgula havia antes do cursor: depois de formatar, o cursor volta para depois deles
         const kept = el.value.slice(0, caret).replace(/[^\d,]/g, "").length;
         const formatted = formatTyping(el.value);

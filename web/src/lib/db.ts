@@ -404,6 +404,55 @@ export async function deleteInstallmentPurchase(owner: string, group: string): P
   await sql`DELETE FROM transactions WHERE owner = ${owner} AND installment_group = ${group}::uuid`;
 }
 
+/** Um lançamento apagado, guardado por alguns segundos para o "Desfazer". */
+export type DeletedRow = {
+  kind: Kind; amountCents: number; category: string; description: string | null; occurredOn: string;
+  group: string | null; number: number | null; total: number | null;
+};
+
+function toDeleted(r: postgres.Row): DeletedRow {
+  return {
+    kind: r.kind, amountCents: r.amount_cents, category: r.category, description: r.description,
+    occurredOn: isoDay(r.occurred_on), group: r.installment_group ?? null,
+    number: r.installment_number ?? null, total: r.installment_total ?? null,
+  };
+}
+
+function isoDay(d: Date | string): string {
+  return typeof d === "string" ? d.slice(0, 10) : d.toISOString().slice(0, 10);
+}
+
+/** Apaga e devolve o que foi apagado (para poder desfazer). */
+export async function deleteTransactionReturning(owner: string, id: number): Promise<DeletedRow[]> {
+  const rows = await sql`DELETE FROM transactions WHERE id = ${id} AND owner = ${owner} RETURNING *`;
+  return rows.map(toDeleted);
+}
+
+export async function deleteInstallmentPurchaseReturning(owner: string, group: string): Promise<DeletedRow[]> {
+  const rows = await sql`DELETE FROM transactions WHERE owner = ${owner} AND installment_group = ${group}::uuid RETURNING *`;
+  return rows.map(toDeleted);
+}
+
+/** "Desfazer": coloca de volta os lançamentos apagados, todos juntos (ou nenhum, se der erro). */
+export async function restoreTransactions(owner: string, rows: DeletedRow[]): Promise<void> {
+  const withInstallments = await installmentsReady();
+  await sql.begin(async (tx) => {
+    for (const r of rows) {
+      if (withInstallments && r.group) {
+        await tx`
+          INSERT INTO transactions (owner, kind, amount_cents, category, description, occurred_on, installment_group, installment_number, installment_total)
+          VALUES (${owner}, ${r.kind}, ${r.amountCents}, ${r.category}, ${r.description}, ${r.occurredOn}, ${r.group}::uuid, ${r.number}, ${r.total})
+        `;
+      } else {
+        await tx`
+          INSERT INTO transactions (owner, kind, amount_cents, category, description, occurred_on)
+          VALUES (${owner}, ${r.kind}, ${r.amountCents}, ${r.category}, ${r.description}, ${r.occurredOn})
+        `;
+      }
+    }
+  });
+}
+
 /** O "owner" no WHERE garante que ninguém apaga o lançamento de outra pessoa. */
 export async function deleteTransaction(owner: string, id: number): Promise<void> {
   await sql`DELETE FROM transactions WHERE id = ${id} AND owner = ${owner}`;

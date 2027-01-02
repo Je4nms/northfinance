@@ -112,22 +112,7 @@ async function Home({ searchParams }: { searchParams: PageProps<"/">["searchPara
       <Tour autoStart={params.tour === "1"} />
       {pushConfigured() && (await db.notificationsReady()) && <PushOffer publicKey={process.env.VAPID_PUBLIC_KEY!} />}
       {christmas ? <ChristmasHero message={christmas}>{top}</ChristmasHero> : top}
-      {newYear && <NewYearCard year={newYear} />}
-      {newYear && retro && retro.entries > 0 && (
-        <RetroCard data={{ year: newYear - 1, entries: retro.entries, saved: fmt(retro.savedCents), topCategory: retro.topCategory, bestMonth: retro.bestMonth }} />
-      )}
 
-      {askEnjoying && (
-        <section className="rounded-3xl border border-line bg-card/70 p-4 backdrop-blur">
-          <p className="font-bold">Está curtindo o NorthFinance?</p>
-          <p className="text-sm text-muted">A sua opinião ajuda a deixar o app melhor.</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <form action={answerEnjoying.bind(null, "sim")}><button className="rounded-full bg-primary px-4 py-2 font-semibold text-white">Sim, estou curtindo</button></form>
-            <form action={answerEnjoying.bind(null, "sugestao")}><button className="rounded-full border border-line px-4 py-2 font-semibold">Tenho uma sugestão</button></form>
-            <form action={answerEnjoying.bind(null, "agora_nao")}><button className="px-3 py-2 text-muted">Agora não</button></form>
-          </div>
-        </section>
-      )}
 
       <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
         <div className="space-y-5">
@@ -147,10 +132,6 @@ async function Home({ searchParams }: { searchParams: PageProps<"/">["searchPara
             <p className="text-5xl leading-tight font-extrabold tracking-tight tabular-nums"><AnimatedNumber cents={balance} hidden={hide} /></p>
           </section>
 
-          {bills.length > 0 && <BillsSheet bills={sheetBills} hide={hide} todayLabel={isoDate(today).slice(8, 10) + "/" + isoDate(today).slice(5, 7)} />}
-          {bfStart && bfSpent !== null && <BlackFriday spent={bfSpent} sinceToday={bfStart.getTime() === today.getTime()} fmt={fmt} />}
-          {savings && <SavingsSheet savings={{ ...savings, visible: savings.visible && !billDue && bfSpent === null }} hide={hide} />}
-
           <div className="grid grid-cols-2 gap-2.5">
             <div className="rounded-3xl bg-card p-4">
               <p className="text-sm text-muted">Ganhos</p>
@@ -161,6 +142,20 @@ async function Home({ searchParams }: { searchParams: PageProps<"/">["searchPara
               <p className="text-xl font-bold text-expense">{fmt(totals.expense)}</p>
             </div>
           </div>
+
+          {bills.length > 0 && <BillsSheet bills={sheetBills} hide={hide} todayLabel={isoDate(today).slice(8, 10) + "/" + isoDate(today).slice(5, 7)} />}
+          {bfStart && bfSpent !== null && <BlackFriday spent={bfSpent} sinceToday={bfStart.getTime() === today.getTime()} fmt={fmt} />}
+          {savings && <SavingsSheet savings={{ ...savings, visible: savings.visible && !billDue && bfSpent === null }} hide={hide} />}
+
+          {/* Um aviso grande por vez: a retrospectiva (se houver) vem antes. O "Seu novo norte" só aparece
+              depois que ela for fechada (o fechar marca html[data-ny-closed], então a troca é na hora). */}
+          {newYear && retro && retro.entries > 0 && (
+            <>
+              <style>{`html:not([data-ny-closed~="retro-${newYear - 1}"]) [data-ny="norte-${newYear}"]{display:none}`}</style>
+              <RetroCard data={{ year: newYear - 1, entries: retro.entries, saved: fmt(retro.savedCents), topCategory: retro.topCategory, bestMonth: retro.bestMonth }} />
+            </>
+          )}
+          {newYear && <NewYearCard year={newYear} />}
 
           {previousSpent > 0 && totals.expense > 0 && (
             <Comparison spent={totals.expense} previous={previousSpent} previousMonth={previous} hide={hide} partial={isCurrentMonth} />
@@ -199,6 +194,19 @@ async function Home({ searchParams }: { searchParams: PageProps<"/">["searchPara
           )}
         </section>
       </div>
+
+      {/* "Está curtindo?" fica no fim: não compete com o saldo */}
+      {askEnjoying && (
+        <section className="rounded-3xl border border-line bg-card/70 p-4 backdrop-blur">
+          <p className="font-bold">Está curtindo o NorthFinance?</p>
+          <p className="text-sm text-muted">A sua opinião ajuda a deixar o app melhor.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <form action={answerEnjoying.bind(null, "sim")}><button className="rounded-full bg-primary px-4 py-2 font-semibold text-white">Sim, estou curtindo</button></form>
+            <form action={answerEnjoying.bind(null, "sugestao")}><button className="rounded-full border border-line px-4 py-2 font-semibold">Tenho uma sugestão</button></form>
+            <form action={answerEnjoying.bind(null, "agora_nao")}><button className="px-3 py-2 text-muted">Agora não</button></form>
+          </div>
+        </section>
+      )}
     </div>
   );
 }
