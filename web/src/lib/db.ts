@@ -182,6 +182,30 @@ export async function addTransaction(
   `;
 }
 
+// --- Aceite dos Termos e da Política (colunas criadas por web/sql/termos.sql) ---
+
+let termsColumns = false;
+export async function termsReady(): Promise<boolean> {
+  if (termsColumns) return true;
+  const [{ ok }] = await sql`
+    SELECT EXISTS (
+      SELECT 1 FROM information_schema.columns WHERE table_name = 'members' AND column_name = 'terms_version'
+    ) AS ok
+  `;
+  termsColumns = ok;
+  return ok;
+}
+
+/** A versão dos Termos que a pessoa aceitou (null se ainda não aceitou nenhuma). */
+export async function acceptedTermsVersion(email: string): Promise<string | null> {
+  const rows = await sql`SELECT terms_version FROM members WHERE email = ${email}`;
+  return rows[0]?.terms_version ?? null;
+}
+
+export async function acceptTerms(email: string, version: string): Promise<void> {
+  await sql`UPDATE members SET terms_version = ${version}, terms_accepted_at = now() WHERE email = ${email}`;
+}
+
 // --- Retrospectiva do ano (cartão de janeiro) ---
 
 export type YearSummary = { entries: number; savedCents: number; topCategory: string | null; bestMonth: number | null };

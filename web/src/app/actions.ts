@@ -10,6 +10,7 @@ import { signIn, signOut } from "@/auth";
 import { categoryName, CUSTOM_ICONS, customCategory, MAX_CUSTOM_CATEGORIES, OTHERS, readCategoryName } from "@/lib/categories";
 import * as db from "@/lib/db";
 import { isGoalIcon } from "@/lib/goals";
+import { TERMS_VERSION } from "@/lib/legal";
 import { installmentAmounts, installmentDates, installmentLabel, MAX_INSTALLMENTS, MIN_INSTALLMENTS } from "@/lib/installments";
 import { centsToInput, dayMonth, dueDateIn, firstDueDate, isoDate, parseBRL, shiftMonth, todayInSaoPaulo, toBRL } from "@/lib/money";
 import { MAX_PHRASE, PHRASE_DAILY_LIMIT, readPhrase } from "@/lib/quick-entry";
@@ -39,6 +40,7 @@ export async function acceptInvite(_: FormState, form: FormData): Promise<FormSt
   if (await db.inviteAttemptsBlocked(user.email)) {
     return { error: "Muitas tentativas. Espere 15 minutos e tente de novo." };
   }
+  if (form.get("termos") !== "on") return { error: "Para continuar, aceite os Termos de uso e a Política de privacidade." };
   const code = String(form.get("code") ?? "").trim().toUpperCase().slice(0, 64);
   const expected = (process.env.INVITE_CODE ?? "").trim().toUpperCase();
   const same = code.length === expected.length && timingSafeEqual(Buffer.from(code), Buffer.from(expected));
@@ -47,7 +49,15 @@ export async function acceptInvite(_: FormState, form: FormData): Promise<FormSt
     return { error: "Código errado. Peça o código para quem te convidou." };
   }
   await db.addMember(user.email, user.name);
+  if (await db.termsReady()) await db.acceptTerms(user.email, TERMS_VERSION);
   redirect("/");
+}
+
+/** "Aceitar e continuar" na janela de Termos atualizados. */
+export async function acceptCurrentTerms() {
+  const member = await currentMember();
+  if (await db.termsReady()) await db.acceptTerms(member.email, TERMS_VERSION);
+  refresh();
 }
 
 /** Lê e confere os campos do formulário de lançamento (o mesmo do Anotar e do Editar). */

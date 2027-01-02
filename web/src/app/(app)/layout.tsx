@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { BottomNav } from "@/components/bottom-nav";
 import { BlackFridayTheme } from "@/components/brand";
+import { TermsGate } from "@/components/terms-gate";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
@@ -14,6 +15,10 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       <BlackFridayTheme />
       <Suspense>
         <BottomNav />
+      </Suspense>
+      {/* Pede o aceite dos Termos atualizados (uma vez por versão) */}
+      <Suspense>
+        <TermsGate />
       </Suspense>
     </div>
   );

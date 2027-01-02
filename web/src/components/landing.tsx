@@ -124,11 +124,11 @@ export function Landing() {
         <section className="nl-ch">
           <p className="nl-kick"><i /><span className="nl-mono">05 · Comece</span></p>
           <h2>O próximo passo<br /><span>aponta para cá.</span></h2>
-          <p className="nl-lead">Entre com a sua conta Google. O acesso é por convite: peça o seu a quem já usa.</p>
+          <p className="nl-lead">Gratuito e por convite: entre com a sua conta Google e peça o seu convite a quem já usa.</p>
           <div className="nl-row">
             <Link href="/entrar" className="nl-btn">Entrar no NorthFinance</Link>
           </div>
-          <footer className="nl-mono nl-footer">NorthFinance · feito no Brasil · <Link href="/privacidade">Privacidade</Link></footer>
+          <footer className="nl-mono nl-footer">NorthFinance · gratuito · feito no Brasil · <Link href="/termos">Termos</Link> · <Link href="/privacidade">Privacidade</Link></footer>
         </section>
       </main>
     </div>
