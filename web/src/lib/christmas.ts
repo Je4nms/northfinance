@@ -1,4 +1,4 @@
-// Tema de Natal: de 1º de dezembro até 6 de janeiro.
+// Tema de Natal: o mês de dezembro inteiro (em janeiro entra o "Seu novo norte", em lib/new-year.ts).
 // Tudo liga e desliga sozinho por esta data: não precisa remover nada depois.
 // A mesma regra está no script do <head> (app/layout.tsx), que decide antes de desenhar a tela.
 // Datas são "dia sem hora", em UTC, como no resto do app.
@@ -19,9 +19,6 @@ export function christmasOf(today: Date): ChristmasMessage | null {
   const m = today.getUTCMonth();
   const d = today.getUTCDate();
 
-  if (m === 0 && d <= 6) {
-    return { key: `ano-${y}`, chip: `Feliz ${y}`, text: "Comece o ano sabendo para onde vai seu dinheiro.", button: { label: "Definir limite de janeiro", href: "/#limite" } };
-  }
   if (m !== 11) return null;
 
   if (d === 31) {
