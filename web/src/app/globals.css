@@ -571,3 +571,17 @@ html[data-xmas] nav a:has(span[class*="bg-primary/15"]) {
   .nf-reached, .nf-reached-card, .nf-reached-needle { animation: none; }
   .nf-reached-ring { animation: none; stroke-dashoffset: 0; }
 }
+
+/* Tela esqueleto: blocos na cor dos cartões com um brilho suave passando */
+.nf-bone {
+  background: linear-gradient(90deg, var(--card) 25%, color-mix(in srgb, var(--border) 70%, var(--card)) 50%, var(--card) 75%);
+  background-size: 200% 100%;
+  animation: nf-bone 1.4s ease-in-out infinite;
+}
+@keyframes nf-bone {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nf-bone { animation: none; background: var(--card); }
+}

@@ -14,7 +14,7 @@ import { NewYearCard, RetroCard } from "@/components/new-year";
 import { FirstSteps, MonthRecap } from "@/components/home-cards";
 import { CategoryChart } from "@/components/category-chart";
 import { DailyChart } from "@/components/daily-chart";
-import { LoadingLogo } from "@/components/loading-logo";
+import { HomeSkeleton } from "@/components/skeletons";
 import { PushOffer } from "@/components/notifications";
 import { Tour } from "@/components/tour";
 import { TransactionList } from "@/components/transaction-list";
@@ -30,7 +30,7 @@ import { currentMember } from "@/lib/session";
 
 export default function Page({ searchParams }: PageProps<"/">) {
   return (
-    <Suspense fallback={<LoadingLogo fullScreen />}>
+    <Suspense fallback={<HomeSkeleton />}>
       <Home searchParams={searchParams} />
     </Suspense>
   );

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { ImportStatement } from "@/components/import-statement";
-import { LoadingLogo } from "@/components/loading-logo";
+import { ImportSkeleton } from "@/components/skeletons";
 import * as db from "@/lib/db";
 import { currentMember } from "@/lib/session";
 
@@ -14,7 +14,7 @@ export default function Page() {
       <Link href="/menu" className="inline-flex items-center gap-1 font-semibold text-muted">
         <ChevronLeft size={20} /> Menu
       </Link>
-      <Suspense fallback={<LoadingLogo />}>
+      <Suspense fallback={<ImportSkeleton />}>
         <Import />
       </Suspense>
     </div>

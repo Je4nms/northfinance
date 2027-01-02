@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { Suspense } from "react";
 
 import { Brand } from "@/components/brand";
-import { LoadingLogo } from "@/components/loading-logo";
+import { GoalsSkeleton } from "@/components/skeletons";
 import { MetasClient } from "@/components/metas-client";
 import * as db from "@/lib/db";
 import { isoDate, monthRange, shiftMonth, todayInSaoPaulo } from "@/lib/money";
@@ -15,7 +15,7 @@ export default function Page({ searchParams }: PageProps<"/metas">) {
     <div className="nf-fade-in space-y-5">
       <Brand />
       <h1 className="text-3xl font-extrabold tracking-tight">Metas</h1>
-      <Suspense fallback={<LoadingLogo />}>
+      <Suspense fallback={<GoalsSkeleton />}>
         <Metas searchParams={searchParams} />
       </Suspense>
     </div>

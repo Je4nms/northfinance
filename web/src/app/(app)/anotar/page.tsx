@@ -4,7 +4,7 @@ import { Suspense } from "react";
 
 import { TransactionForm } from "@/components/transaction-form";
 import { Brand } from "@/components/brand";
-import { LoadingLogo } from "@/components/loading-logo";
+import { FormSkeleton } from "@/components/skeletons";
 import * as db from "@/lib/db";
 import { categoryName, favoriteExpenseCategories } from "@/lib/categories";
 import { isoDate, shiftMonth, todayInSaoPaulo } from "@/lib/money";
@@ -22,7 +22,7 @@ export default function Page({ searchParams }: PageProps<"/anotar">) {
           <FileDown size={16} aria-hidden /> Importar do banco
         </Link>
       </div>
-      <Suspense fallback={<LoadingLogo />}>
+      <Suspense fallback={<FormSkeleton />}>
         <Form searchParams={searchParams} />
       </Suspense>
     </div>
