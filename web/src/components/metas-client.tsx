@@ -12,6 +12,7 @@ import { Sheet } from "@/components/sheet";
 import { MoneyInput } from "@/components/money-input";
 import { GOAL_ICONS, type GoalIconName } from "@/lib/goals";
 import { centsToInput, dayLabel, toBRL } from "@/lib/money";
+import { keepOnError } from "@/lib/keep-form";
 
 export type GoalView = {
   id: number;
@@ -230,7 +231,7 @@ function GoalForm({ goal, reserveHint, startName, onDone }: { goal?: GoalView; r
   }, {});
 
   return (
-    <form action={action} className="space-y-4">
+    <form onSubmit={keepOnError(action)} className="space-y-4">
       <label className="block">
         <span className="text-sm text-muted">Qual é o seu sonho?</span>
         <input name="name" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required placeholder="Ex.: Viagem, celular novo, casa"
@@ -302,7 +303,7 @@ function EntryForm({ direction, goals, goalId, today, onDone }: {
   }
 
   return (
-    <form action={action} className="space-y-4">
+    <form onSubmit={keepOnError(action)} className="space-y-4">
       <input type="hidden" name="direction" value={direction} />
       <label className="block">
         <span className="text-sm text-muted">Valor</span>

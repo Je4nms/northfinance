@@ -12,6 +12,7 @@ import { MoneyInput } from "@/components/money-input";
 import { categoryName } from "@/lib/categories";
 import { haptic } from "@/lib/haptic";
 import { centsToInput, toBRL } from "@/lib/money";
+import { keepOnError } from "@/lib/keep-form";
 
 export type SheetBill = {
   id: number;
@@ -130,7 +131,7 @@ function Confirm({ bill, todayLabel, onBack, onDone }: {
     });
 
   return (
-    <form action={submit} className="flex flex-col items-center text-center">
+    <form onSubmit={keepOnError(submit)} className="flex flex-col items-center text-center">
       <CategoryIcon category={bill.category} size={56} />
       <p className="mt-3 text-sm text-muted">Pagamento da conta</p>
       <p className="text-xl font-extrabold">{bill.name}</p>

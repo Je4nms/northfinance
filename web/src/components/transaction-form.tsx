@@ -13,6 +13,7 @@ import { categoryName, EXPENSE_CATEGORIES, INCOME_CATEGORIES, OTHERS, type Custo
 import { haptic } from "@/lib/haptic";
 import { installmentAmounts, MAX_INSTALLMENTS, MIN_INSTALLMENTS } from "@/lib/installments";
 import { parseBRL, toBRL } from "@/lib/money";
+import { keepOnError } from "@/lib/keep-form";
 
 type Initial = { kind: "expense" | "income"; amount: string; category: string; description: string; date: string };
 type Kind = "expense" | "income" | "bill";
@@ -165,9 +166,9 @@ export function TransactionForm({ today, editId, initial: given, startKind, bill
     <>
       {quick && !editId && !isBill && <QuickEntry consented={quick.consented} onFill={applyFill} active={filled !== null} />}
 
-      <form key={formKey} id="transaction-form" action={action}
-        // Sem categoria: abre a janela antes de enviar (enviar limparia o que já foi digitado)
-        onSubmit={(e) => { if (!category) { e.preventDefault(); setPicking(true); } }}
+      <form key={formKey} id="transaction-form"
+        // Sem categoria: abre a janela antes de enviar. Com erro, nada do que foi digitado se perde.
+        onSubmit={(e) => { if (!category) { e.preventDefault(); setPicking(true); return; } keepOnError(action)(e); }}
         className={`space-y-5 ${quick && !editId && !isBill ? "mt-4" : ""}`}>
         <input type="hidden" name="kind" value={kind} />
         {splitting && (
