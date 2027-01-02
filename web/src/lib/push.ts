@@ -3,6 +3,7 @@
 import { sendNotification, WebPushError } from "web-push";
 
 import * as db from "@/lib/db";
+import { safeError } from "@/lib/log";
 
 const SUBJECT = "https://northfinance.vercel.app";
 
@@ -26,7 +27,7 @@ export async function pushTo(subscriptions: db.PushSubscriptionRow[], message: P
         await db.deleteExpiredSubscription(s.id);
         removed++;
       } else {
-        console.error("push:", err instanceof WebPushError ? err.statusCode : err);
+        console.error("push:", safeError(err));
       }
     }
   }

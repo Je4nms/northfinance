@@ -16,6 +16,7 @@ import { centsToInput, dayMonth, dueDateIn, firstDueDate, isoDate, parseBRL, shi
 import { MAX_PHRASE, PHRASE_DAILY_LIMIT, readPhrase } from "@/lib/quick-entry";
 import { guessCategory, isOwnTransfer, MAX_DESCRIPTION, MAX_IMPORT_ROWS, sameMoneyKey, type ImportRow } from "@/lib/statement-import";
 import { currentMember, currentUser } from "@/lib/session";
+import { safeError } from "@/lib/log";
 
 // Para onde ir depois de entrar (ex.: o simulador manda para as Metas). Só destinos conhecidos.
 const AFTER_LOGIN: Record<string, string> = { metas: "/metas" };
@@ -30,6 +31,12 @@ export async function leave() {
 }
 
 export type FormState = { error?: string; ok?: string; detail?: string; reached?: string };
+
+// --- Limite de velocidade: protege contra alguém disparar milhares de gravações por um programa ---
+const TOO_FAST = "Muitas ações em pouco tempo. Espere alguns minutos e tente de novo.";
+async function tooFast(email: string): Promise<boolean> {
+  return (await db.recentWrites(email)) >= db.WRITE_LIMIT;
+}
 
 // Maior valor aceito num lançamento ou na meta: R$ 1.000.000,00
 const MAX_CENTS = 100_000_000;
@@ -82,6 +89,7 @@ async function readTransaction(owner: string, form: FormData, allowFuture = fals
 
 export async function addTransaction(_: FormState, form: FormData): Promise<FormState> {
   const member = await currentMember();
+  if (await tooFast(member.email)) return { error: TOO_FAST };
   const read = await readTransaction(member.email, form);
   if (!("data" in read) || !read.data) return { error: read.error };
   if (read.data.kind === "expense" && form.get("parcelado") === "on") return addInstallmentPurchase(member.email, read.data, read.day!, form);
@@ -162,6 +170,7 @@ export async function deleteRecurring(id: number) {
 
 export async function addBill(_: FormState, form: FormData): Promise<FormState> {
   const member = await currentMember();
+  if (await tooFast(member.email)) return { error: TOO_FAST };
   const name = String(form.get("name") ?? "").trim().slice(0, 60);
   const amountCents = parseBRL(String(form.get("amount") ?? ""));
   const dueDay = Number(form.get("dueDay"));
@@ -192,6 +201,7 @@ export type PayState = { error?: string; done?: { name: string; amountCents: num
 /** "Paguei": lança o gasto com o valor confirmado e joga o vencimento para o mês seguinte. */
 export async function payBill(id: number, _: PayState, form: FormData): Promise<PayState> {
   const member = await currentMember();
+  if (await tooFast(member.email)) return { error: TOO_FAST };
   if (!Number.isSafeInteger(id)) return { error: "Conta não encontrada." };
   const amountCents = parseBRL(String(form.get("amount") ?? ""));
   if (!amountCents || amountCents <= 0) return { error: "Coloque o valor pago." };
@@ -239,6 +249,7 @@ function readGoal(form: FormData) {
 
 export async function addGoal(_: FormState, form: FormData): Promise<FormState> {
   const member = await currentMember();
+  if (await tooFast(member.email)) return { error: TOO_FAST };
   const read = readGoal(form);
   if (!read.data) return { error: read.error };
   if (!(await db.addGoal(member.email, read.data))) return { error: "As metas ainda não foram ativadas no banco." };
@@ -266,6 +277,7 @@ export async function deleteGoal(id: number) {
 /** "Anotar que guardei" (direction = "in") ou "Anotar que tirei" (direction = "out"). */
 export async function addGoalEntry(_: FormState, form: FormData): Promise<FormState> {
   const member = await currentMember();
+  if (await tooFast(member.email)) return { error: TOO_FAST };
   const goalId = Number(form.get("goal"));
   const out = form.get("direction") === "out";
   const amountCents = parseBRL(String(form.get("amount") ?? ""));
@@ -329,7 +341,7 @@ export async function fillFromPhrase(text: string): Promise<{ fill?: PhraseFill;
     const { kind, amountCents, category, description, date, more } = result.ok;
     return { fill: { kind, amount: centsToInput(amountCents), category, description, date, more } };
   } catch (err) {
-    console.error("frase:", err);
+    console.error("frase:", safeError(err));
     return { error: "A IA não conseguiu ler agora. Tente de novo ou preencha abaixo." };
   }
 }
@@ -369,6 +381,7 @@ export type CategoryResult = { category?: string; error?: string };
 /** Cria uma categoria da pessoa. Devolve o texto da categoria (ex.: "🏋️ Academia") para já marcar no Anotar. */
 export async function createCategory(kind: string, rawName: string, icon: string): Promise<CategoryResult> {
   const member = await currentMember();
+  if (await tooFast(member.email)) return { error: TOO_FAST };
   if (!(await db.customCategoriesReady())) return { error: "As categorias personalizadas ainda não foram ativadas." };
   if (kind !== "expense" && kind !== "income") return { error: "Tipo inválido." };
   if (!(CUSTOM_ICONS as readonly string[]).includes(icon)) return { error: "Escolha um ícone." };
@@ -498,6 +511,7 @@ export async function sendFeedback(_: FormState, form: FormData): Promise<FormSt
   const member = await currentMember();
   const message = String(form.get("message") ?? "").trim().slice(0, 1000);
   if (!message) return { error: "Escreva a sua sugestão antes de enviar." };
+  if ((await db.feedbackToday(member.email)) >= 5) return { error: "Você já mandou 5 sugestões hoje. Obrigado! Amanhã dá para mandar mais." };
   await db.addFeedback(member.email, message);
   return { ok: "Sugestão enviada. Obrigado!" };
 }
@@ -569,6 +583,7 @@ export async function prepareImport(raw: unknown): Promise<{ suggestions?: Impor
 /** Salva as linhas que a pessoa confirmou, cada uma com a categoria escolhida. */
 export async function saveImport(raw: unknown, categories: unknown): Promise<{ saved?: number; error?: string }> {
   const member = await currentMember();
+  if (await tooFast(member.email)) return { error: TOO_FAST };
   const rows = readImportRows(raw);
   if (!rows || !Array.isArray(categories) || categories.length !== rows.length) return { error: "Não consegui salvar. Tente escolher o arquivo de novo." };
   const [allowedExpense, allowedIncome] = await Promise.all([db.allowedCategories(member.email, "expense"), db.allowedCategories(member.email, "income")]);

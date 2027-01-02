@@ -1,0 +1,48 @@
+# Verificação automática: roda em todo PR (inclusive os do Dependabot) e em cada push na main.
+# Só passa se as dependências não tiverem falha grave conhecida, os tipos estiverem certos e o app compilar.
+name: Verificar
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    services:
+      # Banco vazio só para o build (nenhum dado real)
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: teste
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:teste@localhost:5432/postgres
+      AUTH_SECRET: ci-apenas-para-compilar-nao-e-segredo-real
+      AUTH_GOOGLE_ID: ci
+      AUTH_GOOGLE_SECRET: ci
+      AUTH_TRUST_HOST: "true"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - name: Auditoria das dependências
+        run: npm audit --omit=dev --audit-level=high
+      - name: Checagem de tipos
+        run: npx tsc --noEmit
+      - name: Build
+        run: npx next build

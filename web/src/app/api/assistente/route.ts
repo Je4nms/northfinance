@@ -7,6 +7,7 @@ import { AI_DAILY_LIMIT, answer, type ChatEvent, type ChatTurn } from "@/lib/ass
 import * as db from "@/lib/db";
 import { todayInSaoPaulo } from "@/lib/money";
 import { currentUser } from "@/lib/session";
+import { safeError } from "@/lib/log";
 
 const MAX_QUESTION = 500; // caracteres por pergunta
 const MAX_HISTORY = 8; // a IA vê só as últimas 8 mensagens da conversa
@@ -50,7 +51,7 @@ export async function POST(request: Request) {
         await answer(user.email, todayInSaoPaulo(), history, send);
       } catch (err) {
         // Mensagens simples para a pessoa; o detalhe fica só no log do servidor
-        console.error("assistente:", err);
+        console.error("assistente:", safeError(err));
         const message =
           err instanceof Anthropic.AuthenticationError ? "O assistente está com a chave da IA errada. Avise quem cuida do app."
           : err instanceof Anthropic.RateLimitError ? "Muita gente perguntando agora. Tente de novo em alguns segundos."
