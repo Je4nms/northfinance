@@ -74,7 +74,7 @@ if not db.is_member(engine, owner):
     st.html(ui.welcome(st.context.theme.type or "light"))
     st.markdown(f"Olá, **{st.user.name or owner}**! Falta só uma coisa: o **código de convite**.")
     with st.form("invite", border=False):
-        code = st.text_input("Código de convite", placeholder="Ex.: NORTE2026")
+        code = st.text_input("Código de convite", placeholder="Código do convite")
         if st.form_submit_button("Continuar", type="primary", width="stretch"):
             if hmac.compare_digest(code.strip().upper(), st.secrets["invite_code"].strip().upper()):
                 db.add_member(engine, owner, st.user.name)

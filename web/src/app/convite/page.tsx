@@ -18,7 +18,7 @@ export default function Page() {
         <p className="mt-1 text-muted">Digite o código de convite que você recebeu.</p>
       </div>
       <form onSubmit={(e) => { e.preventDefault(); const data = new FormData(e.currentTarget); startTransition(() => action(data)); }} className="space-y-3">
-        <input name="code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="Ex.: NORTE2026" autoCapitalize="characters" required className="w-full rounded-2xl bg-card px-4 py-4 text-lg font-semibold tracking-widest outline-none" />
+        <input name="code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="Código do convite" autoCapitalize="characters" required className="w-full rounded-2xl bg-card px-4 py-4 text-lg font-semibold tracking-widest outline-none" />
         <label className="flex items-start gap-3 text-sm text-muted">
           <input type="checkbox" name="termos" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} required className="mt-0.5 h-5 w-5 flex-none accent-primary" />
           <span>
