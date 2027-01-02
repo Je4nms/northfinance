@@ -35,7 +35,9 @@ export default function Page({ searchParams }: PageProps<"/entrar">) {
           Entrar com Google
         </button>
       </form>
-      <Link href="/privacidade" className="text-sm text-muted underline">Política de Privacidade</Link>
+      <p className="text-sm text-muted">
+        <Link href="/termos" className="underline">Termos de uso</Link> · <Link href="/privacidade" className="underline">Política de privacidade</Link>
+      </p>
     </main>
   );
 }
