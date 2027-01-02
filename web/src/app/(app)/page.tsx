@@ -189,7 +189,8 @@ async function Home({ searchParams }: { searchParams: PageProps<"/">["searchPara
             </>
           )}
 
-          {previousSpent > 0 && totals.expense > 0 && (
+          {/* Comparação só quando diz algo: no mês atual, a partir do dia 7 e com pelo menos R$ 50 no mês anterior */}
+          {previousSpent > 0 && totals.expense > 0 && (!isCurrentMonth || (today.getUTCDate() >= 7 && previousSpent >= 5000)) && (
             <Comparison spent={totals.expense} previous={previousSpent} previousMonth={previous} hide={hide} partial={isCurrentMonth} />
           )}
 
@@ -233,8 +234,8 @@ async function Home({ searchParams }: { searchParams: PageProps<"/">["searchPara
           <p className="font-bold">Está curtindo o NorthFinance?</p>
           <p className="text-sm text-muted">A sua opinião ajuda a deixar o app melhor.</p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <form action={answerEnjoying.bind(null, "sim")}><button className="rounded-full bg-primary px-4 py-2 font-semibold text-white">Sim, estou curtindo</button></form>
-            <form action={answerEnjoying.bind(null, "sugestao")}><button className="rounded-full border border-line px-4 py-2 font-semibold">Tenho uma sugestão</button></form>
+            <form action={answerEnjoying.bind(null, "sim")}><button className="rounded-xl border border-primary bg-primary/10 px-4 py-2 font-semibold text-primary">Sim, estou curtindo</button></form>
+            <form action={answerEnjoying.bind(null, "sugestao")}><button className="rounded-xl border border-line px-4 py-2 font-semibold">Tenho uma sugestão</button></form>
             <form action={answerEnjoying.bind(null, "agora_nao")}><button className="px-3 py-2 text-muted">Agora não</button></form>
           </div>
         </section>
