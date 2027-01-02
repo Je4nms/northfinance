@@ -182,6 +182,29 @@ export async function addTransaction(
   `;
 }
 
+// --- Retrospectiva do ano (cartão de janeiro) ---
+
+export type YearSummary = { entries: number; savedCents: number; topCategory: string | null; bestMonth: number | null };
+
+/** Quantos lançamentos, quanto guardou nas metas, a categoria com mais gasto e o mês com menos gasto do ano. */
+export async function yearSummary(owner: string, year: number): Promise<YearSummary> {
+  const from = `${year}-01-01`, to = `${year + 1}-01-01`;
+  const [[count], top, months, saved] = await Promise.all([
+    sql`SELECT count(*)::int AS n FROM transactions WHERE owner = ${owner} AND occurred_on >= ${from} AND occurred_on < ${to}`,
+    sql`SELECT category FROM transactions WHERE owner = ${owner} AND kind = 'expense' AND occurred_on >= ${from} AND occurred_on < ${to}
+        GROUP BY category ORDER BY sum(amount_cents) DESC LIMIT 1`,
+    sql`SELECT extract(month FROM occurred_on)::int AS m, sum(amount_cents)::bigint AS total FROM transactions
+        WHERE owner = ${owner} AND kind = 'expense' AND occurred_on >= ${from} AND occurred_on < ${to}
+        GROUP BY 1 HAVING count(*) >= 5 ORDER BY 2 ASC LIMIT 1`,
+    goalsReady().then(async (ok): Promise<number> => {
+      if (!ok) return 0;
+      const [r] = await sql`SELECT coalesce(sum(amount_cents), 0)::bigint AS total FROM goal_entries WHERE owner = ${owner} AND occurred_on >= ${from} AND occurred_on < ${to}`;
+      return Number(r.total);
+    }),
+  ]);
+  return { entries: count.n, savedCents: saved, topCategory: top[0]?.category ?? null, bestMonth: months[0] ? months[0].m - 1 : null };
+}
+
 // --- Importar extrato ---
 
 /** Lançamentos que já existem no período do arquivo, para marcar os repetidos (mesmo dia, valor e tipo). */

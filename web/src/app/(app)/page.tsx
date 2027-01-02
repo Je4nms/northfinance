@@ -10,6 +10,7 @@ import { MoneyInput } from "@/components/money-input";
 import { BillsSheet, type SheetBill } from "@/components/bills-sheet";
 import { SavingsSheet } from "@/components/savings-sheet";
 import { ChristmasHero } from "@/components/christmas";
+import { NewYearCard, RetroCard } from "@/components/new-year";
 import { CategoryChart } from "@/components/category-chart";
 import { DailyChart } from "@/components/daily-chart";
 import { LoadingLogo } from "@/components/loading-logo";
@@ -22,6 +23,7 @@ import { centsToInput, dueLabel, greeting, isoDate, monthName, monthParam, month
 import { pushConfigured } from "@/lib/push";
 import { blackFridayOf } from "@/lib/black-friday";
 import { christmasOf } from "@/lib/christmas";
+import { newYearOf } from "@/lib/new-year";
 import { savingsFor } from "@/lib/savings";
 import { currentMember } from "@/lib/session";
 
@@ -78,8 +80,11 @@ async function Home({ searchParams }: { searchParams: PageProps<"/">["searchPara
   // O que foi guardado nas Metas não é gasto, mas também não está mais livre
   const balance = totals.income - totals.expense - saved;
 
-  // Natal (1/12 a 6/01): o topo fica dentro da capa verde
+  // Natal (dezembro): o topo fica dentro da capa verde
   const christmas = isCurrentMonth ? christmasOf(today) : null;
+  // Janeiro: "Seu novo norte" e, para quem usou o app no ano passado, a retrospectiva
+  const newYear = isCurrentMonth ? newYearOf(today) : null;
+  const retro = newYear ? await db.yearSummary(member.email, newYear - 1) : null;
   // Topo: foto, saudação e o olho que esconde os valores
   const top = (
     <header className="flex items-center gap-3.5">
@@ -107,6 +112,10 @@ async function Home({ searchParams }: { searchParams: PageProps<"/">["searchPara
       <Tour autoStart={params.tour === "1"} />
       {pushConfigured() && (await db.notificationsReady()) && <PushOffer publicKey={process.env.VAPID_PUBLIC_KEY!} />}
       {christmas ? <ChristmasHero message={christmas}>{top}</ChristmasHero> : top}
+      {newYear && <NewYearCard year={newYear} />}
+      {newYear && retro && retro.entries > 0 && (
+        <RetroCard data={{ year: newYear - 1, entries: retro.entries, saved: fmt(retro.savedCents), topCategory: retro.topCategory, bestMonth: retro.bestMonth }} />
+      )}
 
       {askEnjoying && (
         <section className="rounded-3xl border border-line bg-card/70 p-4 backdrop-blur">

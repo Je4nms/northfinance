@@ -539,3 +539,8 @@ html[data-xmas] nav a:has(span[class*="bg-primary/15"]) {
     animation: none;
   }
 }
+
+/* Ano novo (components/new-year.tsx): a agulha sai de lado e para no norte, uma vez só */
+.ny-needle { transform-origin: 32px 32px; animation: ny-north 1.8s cubic-bezier(.2,.9,.25,1.15) .25s both; }
+@keyframes ny-north { from { transform: rotate(-130deg); } to { transform: rotate(0deg); } }
+@media (prefers-reduced-motion: reduce) { .ny-needle { animation: none; } }

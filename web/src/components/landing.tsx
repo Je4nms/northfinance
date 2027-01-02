@@ -13,6 +13,9 @@ type Compass = { setProgress: (p: number) => void; setDark: (dark: boolean) => v
 const CHAPTERS = 5;
 const BARS = [["100%", "#3b82f6", "+12%"], ["66%", "#eab308", "+40%"], ["60%", "#10b981", "igual"], ["47%", "#8b5cf6", "-14%"], ["28%", "#06b6d4", "-25%"]];
 
+
+// Ano na etiqueta do topo ("2027 · Um novo norte"). Fica fixo no momento do build, que acontece a cada deploy.
+const YEAR = new Date().getFullYear();
 export function Landing() {
   const stage = useRef<HTMLDivElement>(null);
   const compass = useRef<Compass | null>(null);
@@ -71,7 +74,7 @@ export function Landing() {
 
       <main>
         <section className="nl-ch">
-          <p className="nl-kick"><i /><span className="nl-mono">Um novo norte</span></p>
+          <p className="nl-kick"><i /><span className="nl-mono">{YEAR} · Um novo norte</span></p>
           <h1>Seu dinheiro tem direção<i className="nl-dot">.</i><span>Agora você também.</span></h1>
           <p className="nl-lead">O NorthFinance mostra para onde vai cada real, quanto falta para as suas metas e o que dá para guardar. Simples como anotar no celular.</p>
           <div className="nl-row">

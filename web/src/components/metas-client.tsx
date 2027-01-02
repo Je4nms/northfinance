@@ -33,10 +33,12 @@ const INTRO = "nf-metas-intro";
 const short = (cents: number) => toBRL(cents).replace(/,00$/, "");
 const percent = (g: GoalView) => Math.min(100, Math.floor((Math.max(g.savedCents, 0) / g.targetCents) * 100));
 
-export function MetasClient({ ready, hide, today, monthSaved, reserveHint, goals }: {
+export function MetasClient({ ready, hide, today, monthSaved, reserveHint, goals, startName }: {
   ready: boolean; hide: boolean; today: string; monthSaved: number; reserveHint: number | null; goals: GoalView[];
+  /** Vindo do cartão de ano novo ("Criar meta para 2027"): abre a Nova meta já com esse nome. */
+  startName?: string;
 }) {
-  const [open, setOpen] = useState<Open>(null);
+  const [open, setOpen] = useState<Open>(startName ? { kind: "new" } : null);
   const [intro, setIntro] = useState(false);
   const [celebrate, setCelebrate] = useState<{ title: string; detail?: string } | null>(null);
   const fmt = (cents: number) => (hide ? "R$ •••••" : toBRL(cents));
@@ -44,8 +46,9 @@ export function MetasClient({ ready, hide, today, monthSaved, reserveHint, goals
   const close = useCallback(() => setOpen(null), []);
   const endCelebrate = useCallback(() => setCelebrate(null), []);
 
-  // Apresentação: só na primeira vez que a pessoa abre a aba
+  // Apresentação: só na primeira vez que a pessoa abre a aba (não quando já chega abrindo a Nova meta)
   useEffect(() => {
+    if (startName) return;
     let seen = true;
     try {
       seen = localStorage.getItem(INTRO) === "1";
@@ -54,7 +57,7 @@ export function MetasClient({ ready, hide, today, monthSaved, reserveHint, goals
       const timer = setTimeout(() => setIntro(true), 400);
       return () => clearTimeout(timer);
     }
-  }, []);
+  }, [startName]);
   const closeIntro = () => {
     try {
       localStorage.setItem(INTRO, "1");
@@ -136,7 +139,7 @@ export function MetasClient({ ready, hide, today, monthSaved, reserveHint, goals
 
       {open?.kind === "new" && (
         <Sheet title="Nova meta" onClose={close}>
-          <GoalForm reserveHint={reserveHint} onDone={done} />
+          <GoalForm reserveHint={reserveHint} startName={startName} onDone={done} />
         </Sheet>
       )}
       {open?.kind === "edit" && goal && (
@@ -196,8 +199,8 @@ function Progress({ goal }: { goal: GoalView }) {
 }
 
 /** Criar ou editar uma meta. A dica da reserva de emergência preenche tudo com um toque. */
-function GoalForm({ goal, reserveHint, onDone }: { goal?: GoalView; reserveHint: number | null; onDone: (r: FormState) => void }) {
-  const [name, setName] = useState(goal?.name ?? "");
+function GoalForm({ goal, reserveHint, startName, onDone }: { goal?: GoalView; reserveHint: number | null; startName?: string; onDone: (r: FormState) => void }) {
+  const [name, setName] = useState(goal?.name ?? startName ?? "");
   const [icon, setIcon] = useState<string>(goal?.icon ?? "outro");
   const [target, setTarget] = useState(goal ? centsToInput(goal.targetCents) : "");
   const save = goal ? updateGoal.bind(null, goal.id) : addGoal;

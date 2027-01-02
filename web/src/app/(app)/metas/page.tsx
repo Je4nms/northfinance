@@ -10,20 +10,22 @@ import * as db from "@/lib/db";
 import { isoDate, monthRange, shiftMonth, todayInSaoPaulo } from "@/lib/money";
 import { currentMember } from "@/lib/session";
 
-export default function Page() {
+export default function Page({ searchParams }: PageProps<"/metas">) {
   return (
     <div className="nf-fade-in space-y-5">
       <Brand />
       <h1 className="text-3xl font-extrabold tracking-tight">Metas</h1>
       <Suspense fallback={<LoadingLogo />}>
-        <Metas />
+        <Metas searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function Metas() {
+async function Metas({ searchParams }: { searchParams: PageProps<"/metas">["searchParams"] }) {
   const member = await currentMember();
+  // "Criar meta para 2027" (cartão de ano novo no Início): só aceita o ano atual
+  const nova = (await searchParams).nova;
   const hide = (await cookies()).get("nf-hide")?.value === "1";
   const today = todayInSaoPaulo();
   const [start, end] = monthRange(today);
@@ -41,8 +43,11 @@ async function Metas() {
   const hasReserve = goals.some((g) => g.icon === "reserva");
   const reserveHint = !hasReserve && average ? Math.round((average * 6) / 10_000) * 10_000 : null;
 
+  const startName = nova === String(today.getUTCFullYear()) ? `Meta para ${nova}` : undefined;
+
   return (
     <MetasClient
+      startName={startName}
       ready={ready}
       hide={hide}
       today={isoDate(today)}
