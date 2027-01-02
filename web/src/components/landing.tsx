@@ -1,10 +1,12 @@
 "use client";
 // Página de apresentação (/bem-vindo), para quem ainda não entrou: uma bússola 3D do NorthFinance
 // e uma história em 5 capítulos. Conforme a pessoa rola, a agulha muda de direção e, no fim, aponta para o norte.
-// Abre com um contador de carregamento rápido e tem um granulado sutil no fundo.
+// Cada capítulo entra com os títulos subindo de trás de uma "cortina", e o botão de entrar leva à próxima
+// tela com uma faixa que sobe (sem animação para quem pediu "reduzir movimento"). Granulado sutil no fundo.
 // O 3D (three.js) só é baixado aqui, depois que a página aparece.
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { type MouseEvent, type ReactNode, useEffect, useRef } from "react";
 
 import { SiteThemeToggle, useSiteDark } from "@/components/site-theme";
 
@@ -19,8 +21,12 @@ const YEAR = new Date().getFullYear();
 export function Landing() {
   const stage = useRef<HTMLDivElement>(null);
   const compass = useRef<Compass | null>(null);
-  const [progress, setProgress] = useState(0);
+  const bar = useRef<HTMLElement>(null);
+  const counter = useRef<HTMLDivElement>(null);
+  const main = useRef<HTMLElement>(null);
+  const root = useRef<HTMLDivElement>(null);
   const dark = useSiteDark();
+  const wipeTo = useWipe();
   const darkRef = useRef(dark);
 
   useEffect(() => {
@@ -35,15 +41,32 @@ export function Landing() {
       compass.current.setProgress(read());
       compass.current.setDark(darkRef.current);
     });
+    // A barra e o contador mudam direto na página, sem redesenhar tudo a cada movimento do dedo
     function onScroll() {
       const p = read();
-      setProgress(p);
       compass.current?.setProgress(p);
+      if (bar.current) bar.current.style.transform = `scaleX(${p})`;
+      const ch = Math.round(p * (CHAPTERS - 1)) + 1;
+      const num = counter.current?.firstElementChild;
+      if (num) num.textContent = String(ch).padStart(2, "0");
+      // No celular a história fica parada na tela e troca de capítulo conforme a rolagem:
+      // o capítulo da vez ganha "on" (entra com a cortina) e os outros saem
+      if (root.current && root.current.dataset.ch !== String(ch)) {
+        root.current.dataset.ch = String(ch);
+        main.current?.querySelectorAll(".nl-ch").forEach((el, i) => el.classList.toggle("on", i === ch - 1));
+      }
     }
+    onScroll();
     addEventListener("scroll", onScroll, { passive: true });
+    // Cada capítulo ganha a classe "in" quando aparece na tela: é ela que solta a cortina dos títulos
+    const io = new IntersectionObserver((entries) => entries.forEach((en) => {
+      if (en.isIntersecting) { en.target.classList.add("in"); io.unobserve(en.target); }
+    }), { threshold: 0.2 });
+    main.current?.querySelectorAll(".nl-ch").forEach((el) => io.observe(el));
     return () => {
       cancelled = true;
       removeEventListener("scroll", onScroll);
+      io.disconnect();
       compass.current?.dispose();
       compass.current = null;
     };
@@ -55,37 +78,34 @@ export function Landing() {
     compass.current?.setDark(dark);
   }, [dark]);
 
-  const chapter = Math.round(progress * (CHAPTERS - 1)) + 1;
-
   return (
-    <div className="nl">
+    <div className="nl" ref={root}>
       <div className="nl-grain" aria-hidden="true" />
-      <Preloader />
       <nav className="nl-nav">
         <Link href="/bem-vindo" className="nl-brand"><img src="/logo.svg" alt="" /><span><b>North</b>Finance</span></Link>
         <Link href="/simulador" className="nl-mono nl-hide-sm">Simulador</Link>
         <SiteThemeToggle className="nl-theme" />
-        <Link href="/entrar" className="nl-nav-cta">Entrar</Link>
+        <Link href="/entrar" onClick={wipeTo} className="nl-nav-cta">Entrar</Link>
       </nav>
 
       <div className="nl-stage" ref={stage} aria-hidden="true" />
-      <div className="nl-progress" aria-hidden="true"><i style={{ width: `${progress * 100}%` }} /></div>
-      <div className="nl-counter nl-mono" aria-hidden="true">{String(chapter).padStart(2, "0")} / {String(CHAPTERS).padStart(2, "0")}</div>
+      <div className="nl-progress" aria-hidden="true"><i ref={bar} /></div>
+      <div className="nl-counter nl-mono" aria-hidden="true" ref={counter}><span>01</span> / {String(CHAPTERS).padStart(2, "0")}</div>
 
-      <main>
+      <main ref={main}>
         <section className="nl-ch">
           <p className="nl-kick"><i /><span className="nl-mono">{YEAR} · Um novo norte</span></p>
-          <h1>Seu dinheiro tem direção<i className="nl-dot">.</i><span>Agora você também.</span></h1>
+          <h1><Line>Seu dinheiro tem direção<i className="nl-dot">.</i></Line><Line dim>Agora você também.</Line></h1>
           <p className="nl-lead">O NorthFinance mostra para onde vai cada real, quanto falta para as suas metas e o que dá para guardar. Simples como anotar no celular.</p>
           <div className="nl-row">
-            <Link href="/entrar" className="nl-btn">Começar agora</Link>
+            <Link href="/entrar" onClick={wipeTo} className="nl-btn">Começar agora</Link>
             <span className="nl-mono">Role para explorar ↓</span>
           </div>
         </section>
 
         <section className="nl-ch">
           <p className="nl-kick"><i /><span className="nl-mono">02 · Anote</span></p>
-          <h2>Três toques.<br /><span>Ou só fale.</span></h2>
+          <h2><Line>Três toques.</Line><Line dim>Ou só fale.</Line></h2>
           <p className="nl-lead">“Gastei 45 no mercado.” Pronto: valor, categoria e data no lugar certo.</p>
           <div className="nl-card">
             <p className="nl-step"><b>R$ 45,90</b> Mercado do bairro</p>
@@ -95,7 +115,7 @@ export function Landing() {
 
         <section className="nl-ch">
           <p className="nl-kick"><i /><span className="nl-mono">03 · Entenda</span></p>
-          <h2>Veja para onde<br /><span>o mês está indo.</span></h2>
+          <h2><Line>Veja para onde</Line><Line dim>o mês está indo.</Line></h2>
           <p className="nl-lead">Cada categoria comparada com o mês passado, no mesmo período. Você sabe onde apertar antes do fim do mês.</p>
           <div className="nl-card">
             <div className="nl-bars">
@@ -108,7 +128,7 @@ export function Landing() {
 
         <section className="nl-ch">
           <p className="nl-kick"><i /><span className="nl-mono">04 · Planeje e conquiste</span></p>
-          <h2>Metas que enchem<br /><span>na sua frente.</span></h2>
+          <h2><Line>Metas que enchem</Line><Line dim>na sua frente.</Line></h2>
           <p className="nl-lead">Escolha quanto guardar por mês e acompanhe cada meta subindo, do celular novo à entrada do carro.</p>
           <div className="nl-card nl-goal">
             <div className="nl-glass"><i /></div>
@@ -123,43 +143,35 @@ export function Landing() {
 
         <section className="nl-ch">
           <p className="nl-kick"><i /><span className="nl-mono">05 · Comece</span></p>
-          <h2>O próximo passo<br /><span>aponta para cá.</span></h2>
+          <h2><Line>O próximo passo</Line><Line dim>aponta para cá.</Line></h2>
           <p className="nl-lead">Gratuito e por convite: entre com a sua conta Google e peça o seu convite a quem já usa.</p>
           <div className="nl-row">
-            <Link href="/entrar" className="nl-btn">Entrar no NorthFinance</Link>
+            <Link href="/entrar" onClick={wipeTo} className="nl-btn">Entrar no NorthFinance</Link>
           </div>
           <footer className="nl-mono nl-footer">NorthFinance · gratuito · feito no Brasil · <Link href="/termos">Termos</Link> · <Link href="/privacidade">Privacidade</Link></footer>
         </section>
       </main>
+      {/* No celular, estes blocos vazios dão o "comprimento" da rolagem: um por capítulo, com encaixe */}
+      <div className="nl-steps" aria-hidden="true">{Array.from({ length: CHAPTERS }, (_, i) => <i key={i} />)}</div>
+      <div className="nl-wipe" aria-hidden="true" />
     </div>
   );
 }
 
-/** Entrada: contador de 0 a 100% enquanto a página arruma a casa, e some sozinho. */
-function Preloader() {
-  const [pct, setPct] = useState(0);
-  const [gone, setGone] = useState(false);
-  useEffect(() => {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      const id = requestAnimationFrame(() => setGone(true));
-      return () => cancelAnimationFrame(id);
-    }
-    const start = performance.now();
-    let id = 0;
-    const tick = (now: number) => {
-      const u = Math.min(1, (now - start) / 900);
-      setPct(Math.round((1 - Math.pow(1 - u, 3)) * 100));
-      if (u < 1) id = requestAnimationFrame(tick);
-      else setTimeout(() => setGone(true), 450);
-    };
-    id = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(id);
-  }, []);
-  if (gone) return null;
-  return (
-    <div className={`nl-pre${pct >= 100 ? " out" : ""}`} aria-hidden="true">
-      <span className="nl-mono">Carregando o seu norte</span>
-      <b>{pct}%</b>
-    </div>
-  );
+/** Uma linha do título dentro da "cortina": o texto sobe de trás dela quando o capítulo aparece. */
+function Line({ children, dim }: { children: ReactNode; dim?: boolean }) {
+  return <span className={`nl-line${dim ? " nl-line-dim" : ""}`}><span>{children}</span></span>;
+}
+
+/** Ao ir para a tela de entrar, uma faixa com a cor do app sobe e cobre a página; aí a próxima tela aparece. */
+function useWipe() {
+  const router = useRouter();
+  return (e: MouseEvent<HTMLAnchorElement>) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    e.preventDefault();
+    const href = e.currentTarget.getAttribute("href") ?? "/entrar";
+    router.prefetch(href);
+    document.querySelector(".nl-wipe")?.classList.add("go");
+    setTimeout(() => router.push(href), 520);
+  };
 }
