@@ -11,6 +11,7 @@ import { BillsSheet, type SheetBill } from "@/components/bills-sheet";
 import { SavingsSheet } from "@/components/savings-sheet";
 import { ChristmasHero } from "@/components/christmas";
 import { NewYearCard, RetroCard } from "@/components/new-year";
+import { FirstSteps, MonthRecap } from "@/components/home-cards";
 import { CategoryChart } from "@/components/category-chart";
 import { DailyChart } from "@/components/daily-chart";
 import { LoadingLogo } from "@/components/loading-logo";
@@ -85,6 +86,22 @@ async function Home({ searchParams }: { searchParams: PageProps<"/">["searchPara
   // Janeiro: "Seu novo norte" e, para quem usou o app no ano passado, a retrospectiva
   const newYear = isCurrentMonth ? newYearOf(today) : null;
   const retro = newYear ? await db.yearSummary(member.email, newYear - 1) : null;
+  // "Comece em 3 passos": some sozinho quando tudo estiver feito
+  const steps = isCurrentMonth ? await db.firstSteps(member.email) : null;
+  // Primeiros 5 dias do mês: o mês que passou em 3 números (só se houve movimento)
+  let recap: import("@/components/home-cards").MonthRecapData | null = null;
+  if (isCurrentMonth && today.getUTCDate() <= 5) {
+    const last = shiftMonth(today, -1);
+    const [ls, le] = monthRange(last);
+    const [lt, lc, lsaved] = await Promise.all([db.monthTotals(member.email, ls, le), db.expensesByCategory(member.email, ls, le), db.savedBetween(member.email, ls, le)]);
+    if (lt.income > 0 || lt.expense > 0) {
+      const left = lt.income - lt.expense - lsaved;
+      recap = {
+        id: `mes-${monthParam(last)}`, monthWord: monthName(last).split(" ")[0].toLowerCase(),
+        left: fmt(left), positive: left >= 0, top: lc[0] ? categoryName(lc[0].category) : "Nenhum", saved: fmt(lsaved),
+      };
+    }
+  }
   // Topo: foto, saudação e o olho que esconde os valores
   const top = (
     <header className="flex items-center gap-3.5">
@@ -147,6 +164,14 @@ async function Home({ searchParams }: { searchParams: PageProps<"/">["searchPara
           {bfStart && bfSpent !== null && <BlackFriday spent={bfSpent} sinceToday={bfStart.getTime() === today.getTime()} fmt={fmt} />}
           {savings && <SavingsSheet savings={{ ...savings, visible: savings.visible && !billDue && bfSpent === null }} hide={hide} />}
 
+          {/* "Comece em 3 passos" vem primeiro; enquanto estiver aberto, os outros cartões grandes esperam */}
+          {steps && !(steps.expense && goal !== null && steps.meta) && (
+            <>
+              <style>{`html:not([data-ny-closed~="passos"]) :is([data-ny^="retro-"],[data-ny^="norte-"],[data-ny^="mes-"]){display:none}`}</style>
+              <FirstSteps steps={{ expense: steps.expense, limit: goal !== null, meta: steps.meta }} />
+            </>
+          )}
+
           {/* Um aviso grande por vez: a retrospectiva (se houver) vem antes. O "Seu novo norte" só aparece
               depois que ela for fechada (o fechar marca html[data-ny-closed], então a troca é na hora). */}
           {newYear && retro && retro.entries > 0 && (
@@ -156,6 +181,13 @@ async function Home({ searchParams }: { searchParams: PageProps<"/">["searchPara
             </>
           )}
           {newYear && <NewYearCard year={newYear} />}
+          {/* O fechamento do mês espera o "Seu novo norte" ser fechado (em janeiro) */}
+          {recap && (
+            <>
+              {newYear && <style>{`html:not([data-ny-closed~="norte-${newYear}"]) [data-ny="${recap.id}"]{display:none}`}</style>}
+              <MonthRecap data={recap} />
+            </>
+          )}
 
           {previousSpent > 0 && totals.expense > 0 && (
             <Comparison spent={totals.expense} previous={previousSpent} previousMonth={previous} hide={hide} partial={isCurrentMonth} />

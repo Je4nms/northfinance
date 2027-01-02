@@ -6,6 +6,7 @@ import { useActionState, useCallback, useEffect, useState } from "react";
 
 import { addGoal, addGoalEntry, deleteGoal, deleteGoalEntry, updateGoal, type FormState } from "@/app/actions";
 import { Celebrate } from "@/components/celebrate";
+import { GoalReached } from "@/components/goal-reached";
 import { GoalGlyph, GoalIcon, goalColor } from "@/components/goal-icon";
 import { Sheet } from "@/components/sheet";
 import { MoneyInput } from "@/components/money-input";
@@ -41,6 +42,7 @@ export function MetasClient({ ready, hide, today, monthSaved, reserveHint, goals
   const [open, setOpen] = useState<Open>(startName ? { kind: "new" } : null);
   const [intro, setIntro] = useState(false);
   const [celebrate, setCelebrate] = useState<{ title: string; detail?: string } | null>(null);
+  const [reached, setReached] = useState<{ name: string; detail: string } | null>(null);
   const fmt = (cents: number) => (hide ? "R$ •••••" : toBRL(cents));
   const total = goals.reduce((sum, g) => sum + g.savedCents, 0);
   const close = useCallback(() => setOpen(null), []);
@@ -67,7 +69,9 @@ export function MetasClient({ ready, hide, today, monthSaved, reserveHint, goals
 
   const done = (result: FormState) => {
     setOpen(null);
-    if (result.ok) setCelebrate({ title: result.ok, detail: result.detail });
+    // Pico-fim: concluir uma meta ganha um momento próprio; o resto, a confirmação de sempre
+    if (result.reached) setReached({ name: result.reached, detail: result.detail ?? "" });
+    else if (result.ok) setCelebrate({ title: result.ok, detail: result.detail });
   };
 
   if (!ready) {
@@ -197,6 +201,10 @@ export function MetasClient({ ready, hide, today, monthSaved, reserveHint, goals
       )}
 
       {celebrate && <Celebrate title={celebrate.title} detail={celebrate.detail} onEnd={endCelebrate} />}
+      {reached && (
+        <GoalReached name={reached.name} detail={reached.detail} onClose={() => setReached(null)}
+          onNew={() => { setReached(null); setOpen({ kind: "new" }); }} />
+      )}
     </div>
   );
 }

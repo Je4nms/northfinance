@@ -1,5 +1,5 @@
-// Menu no estilo "perfil": foto, nome e as opções em blocos
-import { Bell, ChevronRight, Gift, Compass, Download, Info, LogOut, MessageSquare, Upload, UserPlus } from "lucide-react";
+// Menu no estilo "perfil": foto, nome e uma lista curta de opções (cada uma abre ali mesmo ou leva para a sua tela)
+import { Bell, ChevronDown, ChevronRight, Compass, Download, Gift, Info, LogOut, MessageSquare, Upload, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -32,7 +32,6 @@ async function Menu({ searchParams }: { searchParams: PageProps<"/menu">["search
   const invite =
     "Oi! Estou usando o NorthFinance para organizar minhas finanças. " +
     `Entra com a sua conta Google: ${APP_URL} Código de convite: ${process.env.INVITE_CODE ?? ""}`;
-  const card = "space-y-3 rounded-3xl bg-card p-4";
   // A seção só aparece com as chaves configuradas na Vercel e o SQL rodado
   const notifications = pushConfigured() && (await db.notificationsReady());
   // "Apagar minha conta" aparece depois do SQL web/sql/apagar-conta.sql
@@ -56,62 +55,81 @@ async function Menu({ searchParams }: { searchParams: PageProps<"/menu">["search
         <p className="rounded-3xl bg-primary/15 p-4 font-semibold">Que bom que você está curtindo! Que tal convidar um amigo?</p>
       )}
 
-      <section className={card}>
-        <h2 className="flex items-center gap-2 font-bold"><UserPlus size={18} className="text-primary" /> Convidar alguém</h2>
-        <p className="text-sm text-muted">A mensagem já vai com o link e o código de convite.</p>
-        <p className="rounded-2xl bg-bg p-3 text-sm">{invite}</p>
-        <div className="flex gap-2">
-          <CopyButton text={invite} />
-          <a href={`https://wa.me/?text=${encodeURIComponent(invite)}`} target="_blank" rel="noreferrer" className="flex-1 rounded-2xl bg-primary py-3 text-center font-semibold text-white">
-            WhatsApp
-          </a>
-        </div>
-      </section>
+      {/* Hick e Miller: uma lista curta de linhas. Cada uma abre ali mesmo ou leva para a sua tela. */}
+      <nav aria-label="Opções" className="divide-y divide-line overflow-hidden rounded-3xl bg-card">
+        <Row icon={UserPlus} title="Convidar alguém" hint="Mensagem pronta com o link e o código" open={params.curtiu !== undefined}>
+          <p className="rounded-2xl bg-bg p-3 text-sm">{invite}</p>
+          <div className="flex gap-2">
+            <CopyButton text={invite} />
+            <a href={`https://wa.me/?text=${encodeURIComponent(invite)}`} target="_blank" rel="noreferrer" className="flex-1 rounded-2xl bg-primary py-3 text-center font-semibold text-white">
+              WhatsApp
+            </a>
+          </div>
+        </Row>
+        <LinkRow icon={Upload} title="Importar extrato do banco" hint="Traga os lançamentos de uma vez" href="/importar" />
+        <LinkRow icon={Download} title="Baixar meus dados" hint="Planilha para Excel e Google Planilhas" href="/api/exportar" download />
+        {notifications && (
+          <Row icon={Bell} id="notificacoes" title="Notificações" hint="Avisos de contas e do limite" open={params.abrir === "notificacoes"}>
+            <NotificationsPanel publicKey={process.env.VAPID_PUBLIC_KEY!} />
+          </Row>
+        )}
+        <Row icon={MessageSquare} id="sugestao" title="Enviar sugestão" hint="O que deixaria o app melhor?" open={params.abrir === "sugestao"}>
+          <FeedbackForm />
+        </Row>
+        {christmasOf(todayInSaoPaulo()) && (
+          <Row icon={Gift} title="Tema de Natal" hint="Ligar ou desligar a capa de Natal">
+            <ChristmasToggle />
+          </Row>
+        )}
+        <LinkRow icon={Compass} title="Ver o tour do app" hint="Um passeio rápido pelas telas" href="/?tour=1" />
+        <Row icon={Info} title="Sobre o NorthFinance" hint="Termos de uso e privacidade">
+          <p className="text-sm text-muted">O app de finanças mais simples que existe: anote o que entra e o que sai, e veja para onde o dinheiro está indo.</p>
+          <Link href="/termos" className="flex items-center justify-between text-sm font-semibold text-primary">Termos de uso <ChevronRight size={16} /></Link>
+          <Link href="/privacidade" className="flex items-center justify-between text-sm font-semibold text-primary">Política de privacidade <ChevronRight size={16} /></Link>
+        </Row>
+      </nav>
 
-      {notifications && (
-        <section id="notificacoes" className={card}>
-          <h2 className="flex items-center gap-2 font-bold"><Bell size={18} className="text-primary" /> Notificações</h2>
-          <NotificationsPanel publicKey={process.env.VAPID_PUBLIC_KEY!} />
-        </section>
-      )}
-
-      <section className={card}>
-        <h2 className="flex items-center gap-2 font-bold"><Download size={18} className="text-primary" /> Seus dados</h2>
-        <p className="text-sm text-muted">
-          Os seus dados são seus. Traga o extrato do seu banco de uma vez, ou baixe uma planilha com todos os lançamentos e o que você guardou nas metas (abre no Excel e no Google Planilhas).
-        </p>
-        <Link href="/importar" className="flex w-full items-center justify-center gap-2 rounded-2xl bg-primary py-3 font-semibold text-white">
-          <Upload size={18} /> Importar extrato do banco
-        </Link>
-        <a href="/api/exportar" download className="flex w-full items-center justify-center gap-2 rounded-2xl border border-line py-3 font-semibold">
-          <Download size={18} /> Baixar meus dados
-        </a>
+      {/* Ações sérias ficam separadas, no fim */}
+      <div className="space-y-1 pt-4">
+        <form action={leave}>
+          <button className="flex w-full items-center justify-center gap-2 rounded-3xl border border-line py-3.5 font-semibold"><LogOut size={18} /> Sair</button>
+        </form>
         {deletion && <DeleteAccountButton />}
-      </section>
-
-      <section id="sugestao" className={card}>
-        <h2 className="flex items-center gap-2 font-bold"><MessageSquare size={18} className="text-primary" /> Enviar sugestão</h2>
-        <FeedbackForm />
-      </section>
-
-      {christmasOf(todayInSaoPaulo()) && (
-        <section className={card}>
-          <h2 className="flex items-center gap-2 font-bold"><Gift size={18} className="text-primary" /> Tema de Natal</h2>
-          <ChristmasToggle />
-        </section>
-      )}
-
-      <section className={card}>
-        <h2 className="flex items-center gap-2 font-bold"><Info size={18} className="text-primary" /> Sobre o NorthFinance</h2>
-        <p className="text-sm text-muted">O app de finanças mais simples que existe: anote o que entra e o que sai, e veja para onde o dinheiro está indo.</p>
-        <Link href="/?tour=1" className="flex items-center justify-between text-sm font-semibold text-primary"><span className="flex items-center gap-2"><Compass size={16} /> Ver o tour do app</span> <ChevronRight size={16} /></Link>
-        <Link href="/termos" className="flex items-center justify-between text-sm font-semibold text-primary">Termos de uso <ChevronRight size={16} /></Link>
-        <Link href="/privacidade" className="flex items-center justify-between text-sm font-semibold text-primary">Política de privacidade <ChevronRight size={16} /></Link>
-      </section>
-
-      <form action={leave}>
-        <button className="flex w-full items-center justify-center gap-2 rounded-3xl border border-line py-3.5 font-semibold text-expense"><LogOut size={18} /> Sair</button>
-      </form>
+      </div>
     </div>
   );
+}
+
+type Icon = typeof Info;
+
+function RowHead({ icon: Icon, title, hint }: { icon: Icon; title: string; hint: string }) {
+  return (
+    <>
+      <span className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-primary/12 text-primary"><Icon size={19} aria-hidden /></span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">{title}</span>
+        <span className="block truncate text-sm text-muted">{hint}</span>
+      </span>
+    </>
+  );
+}
+
+/** Linha que abre ali mesmo (sem trocar de tela). */
+function Row({ icon, title, hint, id, open, children }: { icon: Icon; title: string; hint: string; id?: string; open?: boolean; children: React.ReactNode }) {
+  return (
+    <details id={id} open={open} className="group scroll-mt-6">
+      <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3.5 [&::-webkit-details-marker]:hidden">
+        <RowHead icon={icon} title={title} hint={hint} />
+        <ChevronDown size={18} className="flex-none text-muted transition-transform group-open:rotate-180" aria-hidden />
+      </summary>
+      <div className="space-y-3 px-4 pb-4">{children}</div>
+    </details>
+  );
+}
+
+/** Linha que leva para outra tela (ou baixa um arquivo). */
+function LinkRow({ icon, title, hint, href, download }: { icon: Icon; title: string; hint: string; href: string; download?: boolean }) {
+  const inner = (<><RowHead icon={icon} title={title} hint={hint} /><ChevronRight size={18} className="flex-none text-muted" aria-hidden /></>);
+  const cls = "flex items-center gap-3 px-4 py-3.5 hover:bg-bg/40";
+  return download ? <a href={href} download className={cls}>{inner}</a> : <Link href={href} className={cls}>{inner}</Link>;
 }

@@ -1,6 +1,6 @@
 "use client";
 // Formulário de lançamento: o mesmo para Anotar (novo) e Editar (já existente)
-import { ArrowDown, ArrowUp, CalendarClock, CalendarDays, Check, ChevronDown, Info, LayoutGrid, Repeat, Trash2, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarClock, CalendarDays, Check, ChevronDown, Info, LayoutGrid, Repeat, SlidersHorizontal, Trash2, type LucideIcon } from "lucide-react";
 import { useActionState, useEffect, useRef, useState } from "react";
 
 import { addBill, addTransaction, deleteBill, deleteInstallmentPurchase, deleteRecurring, rememberCategory, updateTransaction, type FormState, type PhraseFill } from "@/app/actions";
@@ -68,6 +68,7 @@ export function TransactionForm({ today, editId, initial: given, startKind, bill
   const [created, setCreated] = useState<Record<"expense" | "income", string[]>>({ expense: [], income: [] });
   // Compra parcelada: em quantas vezes, se o valor digitado é o total ou o de cada parcela, e quando cai a 1ª
   const [split, setSplit] = useState(false);
+  const [more, setMore] = useState(false); // "Mais opções" aberto
   const [times, setTimes] = useState(10);
   const [mode, setMode] = useState<"total" | "parcela">("total");
   const [firstNext, setFirstNext] = useState(true);
@@ -211,60 +212,6 @@ export function TransactionForm({ today, editId, initial: given, startKind, bill
           </div>
         </label>
 
-        {canSplit && kind === "expense" && !editId && (
-          <div className="-mt-1 space-y-3">
-            <div className="flex gap-2" role="group" aria-label="Forma de pagamento">
-              {([[false, "À vista"], [true, "Parcelado"]] as const).map(([value, label]) => (
-                <button key={label} type="button" aria-pressed={split === value} onClick={() => setSplit(value)}
-                  className={`flex-1 rounded-full border py-2 font-semibold transition-colors ${split === value ? "border-primary bg-primary/15" : "border-line text-muted"}`}>
-                  {label}
-                </button>
-              ))}
-            </div>
-            {splitting && (
-              <div className="nf-fade-in space-y-3.5 rounded-2xl bg-card p-4">
-                <label className="flex items-center justify-between gap-3">
-                  <span className="font-semibold">Em quantas vezes?</span>
-                  <select value={times} onChange={(e) => setTimes(Number(e.target.value))} aria-label="Número de parcelas"
-                    className="rounded-xl border border-line bg-bg px-3 py-2 font-bold">
-                    {Array.from({ length: MAX_INSTALLMENTS - MIN_INSTALLMENTS + 1 }, (_, i) => i + MIN_INSTALLMENTS).map((n) => (
-                      <option key={n} value={n}>{n}x</option>
-                    ))}
-                  </select>
-                </label>
-                <div>
-                  <p className="mb-1.5 text-sm text-muted">Você sabe:</p>
-                  <div className="grid grid-cols-2 gap-2">
-                    {([["total", "O valor total"], ["parcela", "O valor da parcela"]] as const).map(([value, label]) => (
-                      <button key={value} type="button" aria-pressed={mode === value} onClick={() => setMode(value)}
-                        className={`rounded-xl border py-2 text-sm font-semibold ${mode === value ? "border-primary bg-primary/15" : "border-line text-muted"}`}>
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                  <p className="mt-1.5 text-xs text-muted">Com juros? Escolha &ldquo;O valor da parcela&rdquo; e digite o que vem na fatura.</p>
-                </div>
-                <p className="rounded-xl bg-bg px-3.5 py-2.5 text-center" aria-live="polite">
-                  {!parts ? <span className="text-muted">Digite o valor acima</span>
-                    : mode === "total" ? <>{times}x de <b>{toBRL(parts[parts.length - 1])}</b>{parts[0] !== parts[parts.length - 1] && <span className="text-sm text-muted"> (a 1ª de {toBRL(parts[0])})</span>}</>
-                    : <>Total: <b>{toBRL(parts.reduce((a, b) => a + b, 0))}</b> <span className="text-sm text-muted">em {times}x</span></>}
-                </p>
-                <div>
-                  <p className="mb-1.5 text-sm text-muted">A 1ª parcela cai:</p>
-                  <div className="grid grid-cols-2 gap-2">
-                    {([[false, "Este mês"], [true, "Mês que vem"]] as const).map(([value, label]) => (
-                      <button key={label} type="button" aria-pressed={firstNext === value} onClick={() => setFirstNext(value)}
-                        className={`rounded-xl border py-2 text-sm font-semibold ${firstNext === value ? "border-primary bg-primary/15" : "border-line text-muted"}`}>
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
         <div>
           <p className="mb-2 text-sm text-muted" id="categoria-label">Categoria</p>
           <input type="hidden" name="category" value={category} />
@@ -340,8 +287,76 @@ export function TransactionForm({ today, editId, initial: given, startKind, bill
           </>
         )}
 
-        {!editId && !isBill && !splitting && (
-          <label className="flex cursor-pointer items-center gap-3 rounded-2xl bg-card p-4">
+        {/* Hick e Tesler: a tela começa enxuta; parcelar e repetir ficam em "Mais opções" */}
+        {!editId && !isBill && (
+          <div className="rounded-2xl border border-line">
+            <button type="button" aria-expanded={more} onClick={() => { if (more) setSplit(false); setMore(!more); }}
+              className="flex w-full items-center gap-3 px-4 py-3.5 text-left">
+              <SlidersHorizontal size={20} className="flex-none text-primary" aria-hidden />
+              <span className="flex-1">
+                <span className="block font-semibold">Mais opções</span>
+                <span className="text-sm text-muted">{kind === "expense" && canSplit ? "Parcelado, repetir todo mês" : "Repetir todo mês"}</span>
+              </span>
+              <ChevronDown size={20} className={`flex-none text-muted transition-transform ${more ? "rotate-180" : ""}`} aria-hidden />
+            </button>
+            {more && (
+              <div className="nf-fade-in space-y-3 px-4 pb-4">
+            {canSplit && kind === "expense" && (
+          <div className="space-y-3">
+            <div className="flex gap-2" role="group" aria-label="Forma de pagamento">
+              {([[false, "À vista"], [true, "Parcelado"]] as const).map(([value, label]) => (
+                <button key={label} type="button" aria-pressed={split === value} onClick={() => setSplit(value)}
+                  className={`flex-1 rounded-full border py-2 font-semibold transition-colors ${split === value ? "border-primary bg-primary/15" : "border-line text-muted"}`}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            {splitting && (
+              <div className="nf-fade-in space-y-3.5 rounded-2xl bg-card p-4">
+                <label className="flex items-center justify-between gap-3">
+                  <span className="font-semibold">Em quantas vezes?</span>
+                  <select value={times} onChange={(e) => setTimes(Number(e.target.value))} aria-label="Número de parcelas"
+                    className="rounded-xl border border-line bg-bg px-3 py-2 font-bold">
+                    {Array.from({ length: MAX_INSTALLMENTS - MIN_INSTALLMENTS + 1 }, (_, i) => i + MIN_INSTALLMENTS).map((n) => (
+                      <option key={n} value={n}>{n}x</option>
+                    ))}
+                  </select>
+                </label>
+                <div>
+                  <p className="mb-1.5 text-sm text-muted">Você sabe:</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {([["total", "O valor total"], ["parcela", "O valor da parcela"]] as const).map(([value, label]) => (
+                      <button key={value} type="button" aria-pressed={mode === value} onClick={() => setMode(value)}
+                        className={`rounded-xl border py-2 text-sm font-semibold ${mode === value ? "border-primary bg-primary/15" : "border-line text-muted"}`}>
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-1.5 text-xs text-muted">Com juros? Escolha &ldquo;O valor da parcela&rdquo; e digite o que vem na fatura.</p>
+                </div>
+                <p className="rounded-xl bg-bg px-3.5 py-2.5 text-center" aria-live="polite">
+                  {!parts ? <span className="text-muted">Digite o valor acima</span>
+                    : mode === "total" ? <>{times}x de <b>{toBRL(parts[parts.length - 1])}</b>{parts[0] !== parts[parts.length - 1] && <span className="text-sm text-muted"> (a 1ª de {toBRL(parts[0])})</span>}</>
+                    : <>Total: <b>{toBRL(parts.reduce((a, b) => a + b, 0))}</b> <span className="text-sm text-muted">em {times}x</span></>}
+                </p>
+                <div>
+                  <p className="mb-1.5 text-sm text-muted">A 1ª parcela cai:</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {([[false, "Este mês"], [true, "Mês que vem"]] as const).map(([value, label]) => (
+                      <button key={label} type="button" aria-pressed={firstNext === value} onClick={() => setFirstNext(value)}
+                        className={`rounded-xl border py-2 text-sm font-semibold ${firstNext === value ? "border-primary bg-primary/15" : "border-line text-muted"}`}>
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {!splitting && (
+          <label className="flex cursor-pointer items-center gap-3 rounded-2xl border border-line p-4">
             <Repeat size={20} className="flex-none text-primary" />
             <span className="flex-1">
               <span className="block font-semibold">Repetir todo mês</span>
@@ -352,6 +367,11 @@ export function TransactionForm({ today, editId, initial: given, startKind, bill
             </span>
             <input type="checkbox" name="repeat" className="h-5 w-5 accent-[var(--primary)]" />
           </label>
+        )}
+
+              </div>
+            )}
+          </div>
         )}
 
         {state.error && <p role="alert" className="font-semibold text-expense">{state.error}</p>}
