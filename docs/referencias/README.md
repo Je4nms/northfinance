@@ -187,3 +187,28 @@ Referência de design do site do NorthFinance. É pago: só inspiração e técn
 
 Uso no NorthFinance: só como ideia para vídeos de divulgação (por exemplo Remotion e FFmpeg). Nada disso entra no app.
 Cuidado antes de instalar qualquer skill: conferir o código, porque skill roda comandos no computador.
+
+## 14. 20 skills populares do Claude Code (ranking em imagem)
+
+1. REA: entender como quase qualquer software funciona.
+2. Ponytail: faz o Claude pensar como um dev sênior "preguiçoso" (o mínimo necessário).
+3. Matt Pocock Skills: a cabeça de um engenheiro sênior.
+4. Everything Claude Code: transforma o Claude num time de desenvolvimento completo.
+5. Superpowers: faz o Claude planejar antes de construir.
+6. Karpathy Skills: impede o Claude de complicar tarefas simples.
+7. Graphify: transforma conhecimento espalhado num "segundo cérebro" visual.
+8. GStack: a mentalidade de um time de startup.
+9. Caveman: menos palavras, menos tokens, respostas diretas.
+10. Cloudflare Security Audit: encontra riscos de segurança no código.
+11. Anthropic Skills: documentos, planilhas e apresentações.
+12. UI UX Pro Max: kit de ferramentas de designer profissional.
+13. Archify: transforma sistemas complexos em diagramas simples.
+14. Taste Skill: dá ao Claude mais gosto para design.
+15. Agent Reach: dá ao Claude "olhos" pela internet.
+16. Addy Osmani Skills: hábitos profissionais de engenharia.
+17. HyperFrames: transforma o Claude num editor de vídeo com IA.
+18. Career Ops: assistente pessoal de carreira.
+19. Understand Anything: facilita entender código desconhecido.
+20. Impeccable: encontra e corrige decisões feias de design.
+
+Uso no NorthFinance: instalar só depois de conferir o código de cada uma, e só as que ajudam o projeto (design, qualidade e segurança).
