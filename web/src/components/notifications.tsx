@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Sheet } from "@/components/sheet";
 
 import { removePushSubscription, savePushSubscription } from "@/app/actions";
+import { safeError } from "@/lib/log";
 
 type State = "loading" | "unsupported" | "ios-install" | "denied" | "off" | "on";
 
@@ -56,7 +57,7 @@ function usePush(publicKey: string) {
       const saved = await savePushSubscription(JSON.parse(JSON.stringify(subscription)));
       setState(saved ? "on" : "off");
     } catch (err) {
-      console.error("notificações:", err);
+      console.error("notificações:", safeError(err));
       await check();
     } finally {
       setBusy(false);

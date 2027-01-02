@@ -1031,3 +1031,29 @@ export async function firstSteps(owner: string): Promise<{ expense: boolean; met
     : await sql`SELECT EXISTS (SELECT 1 FROM transactions WHERE owner = ${owner} AND kind = 'expense') AS expense, false AS meta`;
   return { expense: r.expense, meta: r.meta };
 }
+
+// --- Limite de velocidade (rate limit) ---
+// Conta quantas gravações a pessoa fez nos últimos 10 minutos, olhando o horário que cada registro já
+// guarda (created_at). Uma gravação em lote (importar extrato, compra parcelada) sai inteira num mesmo
+// instante, então conta como UMA só. Não precisa de tabela nova.
+export const WRITE_LIMIT = 60;
+
+export async function recentWrites(owner: string): Promise<number> {
+  const since = sql`now() - interval '10 minutes'`;
+  const parts = [sql`SELECT created_at FROM transactions WHERE owner = ${owner} AND created_at > ${since}`];
+  if (await goalsReady()) {
+    parts.push(sql`SELECT created_at FROM goal_entries WHERE owner = ${owner} AND created_at > ${since}`);
+    parts.push(sql`SELECT created_at FROM goals WHERE owner = ${owner} AND created_at > ${since}`);
+  }
+  parts.push(sql`SELECT created_at FROM bills WHERE owner = ${owner} AND created_at > ${since}`);
+  if (await customCategoriesReady()) parts.push(sql`SELECT created_at FROM custom_categories WHERE owner = ${owner} AND created_at > ${since}`);
+  const union = parts.reduce((acc, p) => sql`${acc} UNION ALL ${p}`);
+  const [{ n }] = await sql`SELECT COUNT(DISTINCT created_at)::int AS n FROM (${union}) AS w`;
+  return n;
+}
+
+/** Sugestões enviadas nas últimas 24 horas. */
+export async function feedbackToday(owner: string): Promise<number> {
+  const [{ n }] = await sql`SELECT COUNT(*)::int AS n FROM feedback WHERE email = ${owner} AND created_at > now() - interval '24 hours'`;
+  return n;
+}
