@@ -154,3 +154,15 @@ Lembrete: usar `/review` e `/qa` depois de cada mudança, antes de commitar, at�
 ## 11. Integra Sites (integra.arsenalpages.com)
 
 Referência de design do site do NorthFinance. É pago: só inspiração e técnica.
+
+## 12. Seu app pode ter a mesma velocidade e parecer bem mais rápido
+
+1. Lei de Postel: aceitar o que a pessoa digita de vários jeitos (ex.: "45.90" ou "45,90"). **Usado no campo de valor.**
+2. Ilusão do trabalho: mostrar que o app está "trabalhando" numa tarefa pesada dá mais confiança no resultado.
+3. Validação na hora: avisar o erro enquanto a pessoa preenche, não só depois de enviar.
+4. Revelar aos poucos: mostrar primeiro o essencial e o resto sob demanda. **Usado no "Mais opções" do Anotar.**
+5. Tela esqueleto: no carregamento, mostrar o formato da tela (blocos cinza) em vez de um ícone girando.
+6. Interface otimista: mostrar o resultado na hora e confirmar com o servidor por trás (desfazendo se der erro).
+7. Regra do 0,1 segundo: até 0,1 s parece instantâneo; toda ação deve dar resposta visual nesse tempo.
+8. Efeito do padrão: já deixar escolhida a opção mais comum (ex.: data "Hoje"). **Usado no Anotar.**
+9. Espera com prazo: em esperas longas, dizer quanto falta ou o que está acontecendo.
