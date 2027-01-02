@@ -1,5 +1,5 @@
 streamlit[auth]==1.69.0
 SQLAlchemy==2.1.10
-psycopg[binary]==3.3.9
+psycopg[binary]==3.3.11
 Authlib==1.10.0
 httpx==0.29.0

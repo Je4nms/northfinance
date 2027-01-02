@@ -2,7 +2,7 @@
 // Tudo fica no endereço (ex.: /extrato?de=2026-09-28&ate=2026-09-28&tipo=expense),
 // então dá para voltar, atualizar a página ou mandar o link. ?categoria= mostra só uma categoria.
 import { cookies } from "next/headers";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileDown, X } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -23,7 +23,13 @@ export default function Page({ searchParams }: PageProps<"/extrato">) {
   return (
     <div className="nf-fade-in space-y-4">
       <Brand />
-      <h1 className="text-3xl font-extrabold tracking-tight">Extrato</h1>
+      {/* Lei de Jakob: importar o extrato do banco perto de onde se anota, não só no Menu */}
+      <div className="flex items-end justify-between gap-3">
+        <h1 className="text-3xl font-extrabold tracking-tight">Extrato</h1>
+        <Link href="/importar" className="mb-1 inline-flex items-center gap-1.5 rounded-xl border border-line px-3 py-1.5 text-sm font-semibold text-muted hover:text-fg">
+          <FileDown size={16} aria-hidden /> Importar do banco
+        </Link>
+      </div>
       <Suspense fallback={<LoadingLogo />}>
         <Statement searchParams={searchParams} />
       </Suspense>

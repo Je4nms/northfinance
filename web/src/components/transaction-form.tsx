@@ -357,9 +357,12 @@ export function TransactionForm({ today, editId, initial: given, startKind, bill
         {state.error && <p role="alert" className="font-semibold text-expense">{state.error}</p>}
         {state.ok && !celebrate && <p className="font-semibold text-income">{state.ok}</p>}
 
-        <button disabled={pending} className="w-full rounded-2xl bg-primary py-4 text-lg font-bold text-white transition-transform active:scale-[0.98] disabled:opacity-60">
-          {pending ? "Salvando..." : editId ? "Salvar alterações" : splitting ? "Salvar compra parcelada" : current.button}
-        </button>
+        {/* Lei de Fitts: o botão fica grudado logo acima da barra de baixo, sempre ao alcance do polegar */}
+        <div className="nf-save sticky bottom-[calc(env(safe-area-inset-bottom)+4.9rem)] z-10 -mx-4 px-4 pt-3 pb-1 md:static md:mx-0 md:p-0">
+          <button disabled={pending} className="w-full rounded-2xl bg-primary py-4 text-lg font-bold text-white transition-transform active:scale-[0.98] disabled:opacity-60">
+            {pending ? "Salvando..." : editId ? "Salvar alterações" : splitting ? "Salvar compra parcelada" : current.button}
+          </button>
+        </div>
       </form>
 
       {isBill && bills.length > 0 && (

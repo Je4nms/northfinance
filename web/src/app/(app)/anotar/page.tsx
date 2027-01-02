@@ -1,3 +1,5 @@
+import { FileDown } from "lucide-react";
+import Link from "next/link";
 import { Suspense } from "react";
 
 import { TransactionForm } from "@/components/transaction-form";
@@ -13,7 +15,13 @@ export default function Page({ searchParams }: PageProps<"/anotar">) {
   return (
     <div className="nf-fade-in space-y-5">
       <Brand />
-      <h1 className="text-3xl font-extrabold tracking-tight">Anotar</h1>
+      {/* Lei de Jakob: importar o extrato do banco perto de onde se anota, não só no Menu */}
+      <div className="flex items-end justify-between gap-3">
+        <h1 className="text-3xl font-extrabold tracking-tight">Anotar</h1>
+        <Link href="/importar" className="mb-1 inline-flex items-center gap-1.5 rounded-xl border border-line px-3 py-1.5 text-sm font-semibold text-muted hover:text-fg">
+          <FileDown size={16} aria-hidden /> Importar do banco
+        </Link>
+      </div>
       <Suspense fallback={<LoadingLogo />}>
         <Form searchParams={searchParams} />
       </Suspense>

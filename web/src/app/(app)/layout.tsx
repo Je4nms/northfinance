@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { BottomNav } from "@/components/bottom-nav";
 import { BlackFridayTheme } from "@/components/brand";
 import { TermsGate } from "@/components/terms-gate";
+import { UndoSlot } from "@/components/undo-slot";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
@@ -19,6 +20,10 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       {/* Pede o aceite dos Termos atualizados (uma vez por versão) */}
       <Suspense>
         <TermsGate />
+      </Suspense>
+      {/* "Desfazer" logo depois de apagar um lançamento */}
+      <Suspense>
+        <UndoSlot />
       </Suspense>
     </div>
   );

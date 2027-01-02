@@ -137,7 +137,7 @@ const MONTHS_SHORT = ["janeiro", "fevereiro", "março", "abril", "maio", "junho"
 export async function deleteInstallmentPurchase(group: string, redirectTo?: string) {
   const member = await currentMember();
   if (!/^[0-9a-f-]{36}$/.test(group)) return;
-  await db.deleteInstallmentPurchase(member.email, group);
+  await stashUndo(await db.deleteInstallmentPurchaseReturning(member.email, group));
   if (redirectTo === "/extrato") redirect("/extrato");
   refresh();
 }
@@ -435,8 +435,56 @@ export async function removePushSubscription(endpoint: string) {
 export async function deleteTransaction(id: number) {
   const member = await currentMember();
   if (!Number.isSafeInteger(id)) return;
-  await db.deleteTransaction(member.email, id);
+  await stashUndo(await db.deleteTransactionReturning(member.email, id));
   redirect("/extrato");
+}
+
+// --- "Desfazer" depois de apagar ---
+// O que foi apagado fica num cookie que só o servidor lê, por 30 segundos. A barra "Desfazer"
+// aparece por 5 segundos; tocando nela, os lançamentos voltam como estavam (parcelas inclusive).
+const UNDO_COOKIE = "nf-desfazer";
+const UNDO_SECONDS = 30;
+
+async function stashUndo(rows: db.DeletedRow[]) {
+  if (rows.length === 0) return;
+  const store = await cookies();
+  store.set(UNDO_COOKIE, JSON.stringify({ at: Date.now(), rows }), {
+    httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: UNDO_SECONDS, path: "/",
+  });
+}
+
+/** Lê o cookie do "Desfazer" e confere cada campo (ele vem do navegador, então nunca confiamos às cegas). */
+export async function readUndo(): Promise<db.DeletedRow[] | null> {
+  const raw = (await cookies()).get(UNDO_COOKIE)?.value;
+  if (!raw) return null;
+  try {
+    const { at, rows } = JSON.parse(raw) as { at: number; rows: db.DeletedRow[] };
+    if (typeof at !== "number" || Date.now() - at > UNDO_SECONDS * 1000 || !Array.isArray(rows) || rows.length === 0 || rows.length > MAX_INSTALLMENTS) return null;
+    const ok = rows.every((r) =>
+      (r.kind === "income" || r.kind === "expense") &&
+      Number.isInteger(r.amountCents) && r.amountCents > 0 && r.amountCents <= MAX_CENTS &&
+      typeof r.category === "string" && r.category.length > 0 && r.category.length <= 40 &&
+      (r.description === null || (typeof r.description === "string" && r.description.length <= 100)) &&
+      typeof r.occurredOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.occurredOn) &&
+      (r.group === null || (typeof r.group === "string" && /^[0-9a-f-]{36}$/.test(r.group))) &&
+      (r.number === null || (Number.isInteger(r.number) && r.number >= 1 && r.number <= MAX_INSTALLMENTS)) &&
+      (r.total === null || (Number.isInteger(r.total) && r.total >= 1 && r.total <= MAX_INSTALLMENTS)));
+    return ok ? rows : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function undoDelete() {
+  const member = await currentMember();
+  const rows = await readUndo();
+  (await cookies()).delete(UNDO_COOKIE);
+  if (rows) await db.restoreTransactions(member.email, rows);
+  refresh();
+}
+
+export async function dismissUndo() {
+  (await cookies()).delete(UNDO_COOKIE);
 }
 
 export async function saveGoal(form: FormData) {

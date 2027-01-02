@@ -181,8 +181,15 @@ export function createCompass(stage: HTMLElement) {
   observer.observe(stage);
   resize();
 
-  let progress = 0; // 0 = início da página, 1 = fim
+  // A rolagem diz para onde ir (target); a bússola chega lá aos poucos, sem trancos
+  let target = 0, progress = 0; // 0 = início da página, 1 = fim
+  // No celular a bússola sobe junto com a página: fora da tela, para de desenhar (economiza bateria)
+  let visible = true;
+  const seen = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; });
+  seen.observe(stage);
   renderer.setAnimationLoop((t: number) => {
+    if (!visible) return;
+    progress += (target - progress) * 0.075;
     const p = reduceMotion ? 1 : progress;
     const f = p * (HEADINGS.length - 1);
     const i = Math.min(HEADINGS.length - 2, Math.floor(f));
@@ -222,12 +229,13 @@ export function createCompass(stage: HTMLElement) {
   return {
     setDark,
     setProgress(p: number) {
-      progress = Math.min(1, Math.max(0, p));
+      target = Math.min(1, Math.max(0, p));
     },
     dispose() {
       renderer.setAnimationLoop(null);
       removeEventListener("pointermove", onPointer);
       observer.disconnect();
+      seen.disconnect();
       disposables.forEach((d) => d.dispose());
       pmrem.dispose();
       renderer.dispose();
