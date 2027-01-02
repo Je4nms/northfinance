@@ -22,23 +22,36 @@ html[data-site-theme="dark"]:has(.nl) { background: #08090c; }
 .nl-stage { position: fixed; top: 0; right: 0; width: 54vw; height: 100vh; z-index: 1; pointer-events: none; }
 .nl-stage canvas { width: 100% !important; height: 100% !important; display: block; }
 .nl-progress { position: fixed; left: 56px; bottom: 44px; z-index: 5; width: 160px; height: 2px; background: var(--line); }
-.nl-progress i { display: block; height: 100%; background: linear-gradient(90deg, var(--a), var(--b)); }
+.nl-progress i { display: block; height: 100%; background: linear-gradient(90deg, var(--a), var(--b)); transform: scaleX(0); transform-origin: left; }
 .nl-counter { position: fixed; right: 56px; bottom: 40px; z-index: 5; }
 
 .nl-ch { position: relative; z-index: 2; min-height: 100vh; max-width: 820px; padding: 140px 56px 80px; display: flex; flex-direction: column; justify-content: center; }
 .nl-kick { display: flex; align-items: center; gap: 14px; margin-bottom: 34px; }
 .nl-kick i { width: 34px; height: 1px; background: var(--b); }
 .nl h1 { font-size: clamp(48px, 6.7vw, 96px); line-height: .98; letter-spacing: -.055em; font-weight: 800; }
-.nl h1 span, .nl h2 span { color: var(--dim); }
-.nl h1 span { display: block; }
+.nl-line-dim { color: var(--dim); }
+/* Cortina dos títulos: cada linha começa escondida logo abaixo e sobe quando o capítulo aparece ("in") */
+.nl-line { display: block; overflow: hidden; padding-bottom: .08em; margin-bottom: -.08em; }
+.nl-line > span { display: block; transform: translateY(105%); transition: transform .8s cubic-bezier(.2,.8,.2,1); }
+.nl-line + .nl-line > span { transition-delay: .09s; }
+.nl-kick, .nl-lead, .nl-row, .nl-card, .nl-link, .nl-footer { opacity: 0; transform: translateY(14px); transition: opacity .6s ease, transform .7s cubic-bezier(.2,.8,.2,1); }
+/* Computador: solta quando o capítulo aparece ao rolar ("in"). Celular: quando é o capítulo da vez ("on"). */
+@media (min-width: 901px) {
+  .nl-ch.in .nl-line > span { transform: none; }
+  .nl-ch.in .nl-kick { opacity: 1; transform: none; }
+  .nl-ch.in :is(.nl-lead, .nl-row, .nl-card, .nl-link, .nl-footer) { opacity: 1; transform: none; transition-delay: .22s; }
+  .nl-ch.in :is(.nl-card, .nl-link, .nl-footer) { transition-delay: .32s; }
+  .nl-steps { display: none; }
+}
+/* Faixa que sobe ao ir para a tela de entrar, com a cor de fundo do app */
+.nl-wipe { position: fixed; inset: 0; z-index: 50; pointer-events: none; background: #fff; border-top: 3px solid var(--b);
+  transform: translateY(101%); border-radius: 28px 28px 0 0; transition: transform .52s cubic-bezier(.7,0,.2,1), border-radius .52s; }
+.nl-wipe.go { transform: none; border-radius: 0; }
+@media (prefers-color-scheme: dark) { .nl-wipe { background: #0e1117; } }
 .nl-dot { font-style: normal; color: var(--b); }
 .nl-grain { position: fixed; inset: 0; z-index: 30; pointer-events: none; opacity: .07; mix-blend-mode: multiply;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E"); }
 [data-site-theme="dark"] .nl-grain { mix-blend-mode: screen; opacity: .05; }
-.nl-pre { position: fixed; inset: 0; z-index: 40; display: flex; align-items: flex-end; justify-content: space-between; padding: 56px;
-  background: var(--bg); transition: opacity .45s ease; }
-.nl-pre.out { opacity: 0; }
-.nl-pre b { font-size: clamp(72px, 10vw, 120px); font-weight: 800; letter-spacing: -.06em; line-height: .8; font-variant-numeric: tabular-nums; }
 .nl h2 { font-size: clamp(40px, 4.5vw, 64px); line-height: 1; letter-spacing: -.05em; font-weight: 800; }
 .nl-lead { font-size: 20px; line-height: 1.55; color: var(--muted); max-width: 520px; margin-top: 30px; }
 .nl-row { display: flex; flex-wrap: wrap; gap: 24px; align-items: center; margin-top: 44px; }
@@ -64,19 +77,57 @@ html[data-site-theme="dark"]:has(.nl) { background: #08090c; }
 .nl-pill { display: inline-block; border-radius: 999px; padding: 8px 14px; font-weight: 800; font-size: 13px; color: #fff; background: linear-gradient(100deg, var(--a), var(--b)); }
 .nl-footer { margin-top: 70px; }
 
-/* Celular: a bússola fica no topo, menor, e o texto passa por baixo dela */
+/* Celular: história "presa" na tela. A bússola fica no topo e o texto embaixo dela, sem nunca se cruzarem.
+   Cada rolada encaixa no próximo capítulo: a agulha gira, a bússola diminui e o texto troca com a cortina. */
 @media (max-width: 900px) {
-  .nl-nav { padding: calc(env(safe-area-inset-top) + 12px) 20px 12px; gap: 16px; }
+  .nl { --nav: calc(env(safe-area-inset-top) + 64px); --big: 34svh; --small: 25svh; }
+  html:has(.nl) { scroll-snap-type: y mandatory; }
+  .nl-steps i { display: block; height: 100svh; scroll-snap-align: start; }
+  .nl-nav { padding: calc(env(safe-area-inset-top) + 12px) 20px 12px; gap: 16px; background: var(--bg); }
   .nl-theme { margin-right: -6px; }
   .nl-hide-sm { display: none; }
-  .nl-stage { top: calc(env(safe-area-inset-top) + 56px); width: 100vw; height: 36vh; z-index: 3;
-    background: linear-gradient(var(--bg) 82%, transparent); }
-  .nl-ch { min-height: 100svh; padding: calc(env(safe-area-inset-top) + 56px + 38vh) 20px 60px; justify-content: flex-start; }
-  .nl-kick { margin-bottom: 20px; }
-  .nl-lead { font-size: 17px; margin-top: 18px; }
-  .nl-row { margin-top: 28px; }
-  .nl-card { margin-top: 26px; }
-  .nl-pre { padding: 28px 20px calc(env(safe-area-inset-bottom) + 28px); }
-  .nl-progress, .nl-counter { display: none; } /* no celular ficariam por cima do texto */
+  .nl-stage { top: var(--nav); width: 100vw; height: var(--big); z-index: 3; transform-origin: 50% 0;
+    transition: transform .7s cubic-bezier(.2,.8,.2,1); }
+  .nl:not([data-ch="1"]) .nl-stage { transform: scale(calc(25 / 34)); }
+  main { position: fixed; inset: calc(var(--nav) + var(--big)) 0 0; z-index: 2; transition: top .7s cubic-bezier(.2,.8,.2,1); }
+  .nl:not([data-ch="1"]) main { top: calc(var(--nav) + var(--small)); }
+  .nl-ch { position: absolute; inset: 0; min-height: 0; padding: 8px 20px calc(env(safe-area-inset-bottom) + 24px); justify-content: flex-start;
+    visibility: hidden; transition: visibility 0s .45s; }
+  .nl-ch.on { visibility: visible; transition: none; }
+  /* quem sai: some rápido, subindo um pouco */
+  .nl-ch:not(.on) :is(.nl-line > span, .nl-kick, .nl-lead, .nl-row, .nl-card, .nl-link, .nl-footer) { transition-duration: .35s; transition-delay: 0s; }
+  .nl-ch:not(.on) .nl-line > span { transform: translateY(-105%); }
+  .nl-ch:not(.on) :is(.nl-kick, .nl-lead, .nl-row, .nl-card, .nl-link, .nl-footer) { opacity: 0; transform: translateY(-10px); }
+  /* quem entra: cortina e depois o resto */
+  .nl-ch.on .nl-line > span { transform: none; transition-delay: .25s; }
+  .nl-ch.on .nl-line + .nl-line > span { transition-delay: .34s; }
+  .nl-ch.on .nl-kick { opacity: 1; transform: none; transition-delay: .2s; }
+  .nl-ch.on :is(.nl-lead, .nl-row, .nl-card, .nl-link, .nl-footer) { opacity: 1; transform: none; transition-delay: .45s; }
+  .nl-ch.on :is(.nl-card, .nl-link, .nl-footer) { transition-delay: .55s; }
+  .nl h1 { font-size: min(12vw, 5.6svh); }
+  .nl h2 { font-size: min(10.5vw, 4.8svh); }
+  .nl-kick { margin-bottom: 14px; }
+  .nl-lead { font-size: 16px; line-height: 1.5; margin-top: 14px; }
+  .nl-row { margin-top: 22px; gap: 18px; }
+  .nl-card { margin-top: 18px; padding: 16px; }
+  .nl-bars { height: 96px; }
+  .nl-glass { width: 56px; height: 84px; }
+  .nl-link { margin-top: 14px; }
+  .nl-footer { margin-top: 26px; line-height: 1.8; }
+  /* progresso vira um traço e o número no canto da bússola, fora do texto */
+  .nl-progress { left: 20px; right: 20px; width: auto; bottom: auto; top: calc(var(--nav) - 2px); z-index: 21; }
+  .nl-counter { right: 20px; bottom: auto; top: calc(var(--nav) + 12px); z-index: 4; }
 }
-@media (prefers-reduced-motion: reduce) { .nl-btn { transition: none; } }
+@media (max-width: 900px) and (max-height: 700px) {
+  .nl { --big: 25svh; --small: 18svh; }
+  .nl:not([data-ch="1"]) .nl-stage { transform: scale(calc(18 / 25)); }
+  .nl h1 { font-size: min(11vw, 5svh); }
+  .nl-lead { font-size: 15px; }
+  .nl-row .nl-mono { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html:has(.nl) { scroll-snap-type: none; }
+  .nl-stage, .nl main { transition: none !important; }
+  .nl-btn { transition: none; }
+  .nl .nl-ch :is(.nl-line > span, .nl-kick, .nl-lead, .nl-row, .nl-card, .nl-link, .nl-footer) { transform: none !important; opacity: 1 !important; transition: none !important; }
+}
