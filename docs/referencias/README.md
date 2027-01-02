@@ -166,3 +166,24 @@ Referência de design do site do NorthFinance. É pago: só inspiração e técn
 7. Regra do 0,1 segundo: até 0,1 s parece instantâneo; toda ação deve dar resposta visual nesse tempo.
 8. Efeito do padrão: já deixar escolhida a opção mais comum (ex.: data "Hoje"). **Usado no Anotar.**
 9. Espera com prazo: em esperas longas, dizer quanto falta ou o que está acontecendo.
+
+## 13. 15 ferramentas de código aberto para criar vídeo com IA (repositórios do GitHub)
+
+1. yt-dlp (yt-dlp/yt-dlp), cerca de 213,9 mil estrelas: baixar vídeos.
+2. Whisper (openai/whisper), cerca de 114,4 mil: transcrever áudio em texto.
+3. FFmpeg Skill (kajisho5/ffmpeg-skill), cerca de 15,2 mil: skill para editar vídeo com FFmpeg.
+4. Auto-Editor (WyattBlue/auto-editor), cerca de 6,4 mil: cortar silêncios automaticamente.
+5. Ghost Editor (kurbaitaev/ghost-editor), cerca de 1,2 mil.
+6. Claude Shorts (AgriciDaniel/claude-shorts), 750: cortes curtos com o Claude.
+7. HyperFrames (heygen-com/hyperframes), cerca de 97,4 mil: avatares com IA.
+8. Remotion Skills (remotion-dev/skills), cerca de 9 mil: vídeos feitos com código (React).
+9. Motion Skills (iart-ai/motion-skills), cerca de 2,8 mil.
+10. Motion B-Roll (Barty-Bart/motion-graphics), cerca de 1,7 mil.
+11. Video Director (mattypark/Motion-graphics-skill), 236.
+12. Three.js Skills (CloudAI-X/threejs-skills), cerca de 5 mil: 3D na web.
+13. 3D Web Skills (Impertio-Studio/Three.js-Claude-Skill-Package), 46.
+14. MotionClone (LPengYang/MotionClone), 705: copiar o movimento de um vídeo para outro.
+15. Awesome Skills (zhuyansen/awesome-claude-video-skills), cerca de 3,6 mil: lista de skills de vídeo.
+
+Uso no NorthFinance: só como ideia para vídeos de divulgação (por exemplo Remotion e FFmpeg). Nada disso entra no app.
+Cuidado antes de instalar qualquer skill: conferir o código, porque skill roda comandos no computador.
